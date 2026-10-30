@@ -1,0 +1,331 @@
+# Plan de implementación y bitácora
+
+Guía de trabajo del proyecto: qué se construye, en qué orden y cómo se sabe que cada parte está terminada. El diseño técnico detallado está en [ARCHITECTURE.md](ARCHITECTURE.md).
+
+**Cómo mantener este documento:** al avanzar, marca las tareas, actualiza la tabla de estado y agrega una entrada a la [bitácora](#bitácora-de-progreso).
+
+## Estado general
+
+**Fase actual:** Fase 0, base del proyecto.
+**Próximo hito:** presentación de avance, jueves 5 de noviembre de 2026.
+**Entrega final:** viernes 4 de diciembre de 2026.
+**Integrantes:** Santiago Intili y Nicolas Rivero.
+
+| Fase | Objetivo | Estado |
+|---|---|---|
+| 0 | Base del proyecto | Pendiente |
+| 1 | Conocer y validar los datos | Pendiente |
+| 2 | Pipeline declarativo | Pendiente |
+| 3 | Puntaje y variables | Pendiente |
+| 4 | Temas y tendencias | Pendiente |
+| 5 | Clasificador de viralidad | Pendiente |
+| 6 | Interfaz gráfica | Pendiente |
+| 7 | Ampliación a Instagram (opcional) | Pendiente |
+| 8 | Informe y cierre | Pendiente |
+
+**Estados posibles:** Pendiente, En curso, Bloqueada y Completa.
+
+## Calendario
+
+| Período | Foco | Resultado esperado |
+|---|---|---|
+| 30/10 al 05/11 | Fases 0 y 1; inicio de la Fase 2 | **Avance del jueves 5/11** |
+| 06/11 al 12/11 | Cierre de la Fase 2; Fase 3 | Tabla analítica completa |
+| 13/11 al 19/11 | Fase 4; inicio de la Fase 5 | Temas y tendencias por rubro |
+| 20/11 al 26/11 | Cierre de la Fase 5; Fase 6 | Clasificador evaluado y panel inicial |
+| 27/11 al 04/12 | Cierre de la Fase 6; Fase 8 | **Entrega final del viernes 4/12** |
+
+Instagram (Fase 7) no tiene un período reservado; ver su condición para empezar.
+
+### Alcance del avance del 5/11
+
+No requiere interfaz. El objetivo es mostrar una base que ya procesa datos reales:
+
+- [ ] Repositorio instalable, con estructura y pruebas (Fase 0).
+- [ ] Dataset descargado y perfil real: registros, atributos, tamaño, período y nulos (Fase 1).
+- [ ] Primera versión de `clean` y `assign_rubro`, ejecutada con el dataset real (Fase 2).
+- [ ] Salida de `explain()` que demuestre el plan optimizado de Polars (Fase 2).
+- [ ] Primer agregado por rubro, con su cobertura (Fase 2).
+
+**Para consultar en la presentación:** si la cátedra acepta `TikTok-10M`, cuya licencia figura como `other` y sin términos visibles.
+
+## Primeros pasos
+
+1. Crear la base del proyecto (Fase 0).
+2. Descargar el dataset y verificar los formatos de `challenges`, `stats_time` e `is_ad` (Fase 1).
+3. Escribir el perfil del dataset y decidir si continúa como fuente principal (Fase 1).
+4. Implementar la primera versión de `clean` y `assign_rubro`, y correrla con los datos reales (Fase 2).
+5. Preparar el material del avance del 5/11.
+
+## Especificación
+
+### Objetivo
+
+Construir una aplicación en Python que procese millones de publicaciones, detecte tendencias por rubro y estime el potencial de viralidad de una publicación, mediante un panel interactivo.
+
+### Alcance
+
+| Incluido | Fuera de alcance |
+|---|---|
+| Datos históricos de TikTok | Recolección de datos en tiempo real |
+| Rubros derivados de hashtags | Análisis de imágenes, audio o video |
+| Textos en español e inglés | Otros idiomas |
+| Temas y tendencias por rubro | Recomendaciones personalizadas por cuenta |
+| Estimación antes de publicar | Predicción con métricas tempranas |
+| Instagram, si se aprueba en la Fase 7 | Comparación directa de métricas entre plataformas |
+
+### Requisitos
+
+| ID | Requisito | Origen | Fase |
+|---|---|---|---|
+| R1 | Trabajar con un dataset de tamaño significativo y documentar su origen, registros, atributos, tamaño y contenido | Cátedra | 1 |
+| R2 | Demostrar filtrado, selección, transformación, agrupamiento, agregación, ordenamiento, combinación, nuevas variables y análisis estadístico | Cátedra | 2 y 3 |
+| R3 | Aplicar un enfoque declarativo con pipelines de transformación | Cátedra | 2 y 3 |
+| R4 | Incorporar al menos un modelo de IA y justificar la elección del algoritmo | Cátedra | 4 y 5 |
+| R5 | Explicar problema, datos, variables, entrenamiento, evaluación y resultados de cada modelo | Cátedra | 4, 5 y 8 |
+| R6 | Ofrecer una interfaz gráfica funcional y justificar la tecnología | Cátedra | 6 |
+| R7 | Entregar repositorio con el código e informe con los 10 puntos solicitados | Cátedra | 8 |
+| R8 | Evitar que el clasificador use datos no disponibles antes de publicar | Proyecto | 3 y 5 |
+| R9 | Poder regenerar todos los resultados desde los datos crudos | Proyecto | 0 a 8 |
+
+### Definición de terminado
+
+Una fase está completa cuando:
+
+- Se cumplen sus criterios de salida.
+- Sus pruebas pasan con `uv run pytest`.
+- Los cambios están commiteados y la bitácora, actualizada.
+- Si se modificó el diseño, `ARCHITECTURE.md` refleja el cambio.
+
+## Fases
+
+```text
+0 Base ─► 1 Datos ─► 2 Pipeline ─► 3 Puntaje y variables ─┬─► 4 Temas ──────┬─► 6 Interfaz ─► 8 Cierre
+                                                          └─► 5 Clasificador ┘        ▲
+                                         7 Instagram (opcional, solo con el núcleo listo) ┘
+```
+
+### Fase 0: Base del proyecto
+
+**Objetivo:** dejar un repositorio instalable y probado.
+
+- [ ] Crear `pyproject.toml` con dependencias y extra `dev`.
+- [ ] Generar `uv.lock` y fijar Python 3.12.
+- [ ] Crear `.gitignore`, que excluya `data/`, `artifacts/` y `.venv/`.
+- [ ] Crear la estructura de [STRUCTURE.md](STRUCTURE.md).
+- [ ] Crear `config/pipeline.yaml` y `src/config.py`.
+- [ ] Crear `src/pipeline/run.py` con sus etapas vacías.
+- [ ] Agregar una prueba mínima.
+- [x] Hacer el primer commit (documentación inicial).
+
+**Criterios de salida:**
+
+- Una instalación limpia funciona con `uv sync --extra dev`.
+- `uv run pytest` pasa.
+- `git status` no muestra datos ni artefactos.
+
+### Fase 1: Conocer y validar los datos
+
+**Objetivo:** confirmar que el dataset sirve, antes de construir sobre él.
+
+- [ ] Confirmar las condiciones de uso del dataset.
+- [ ] Descargar el dataset en `data/raw/tiktok_10m/`.
+- [ ] Escribir `src/data/schema.py` con el esquema real.
+- [ ] Verificar los formatos de `challenges`, `stats_time` e `is_ad`.
+- [ ] Escribir `src/data/profiling.py`: registros, atributos, tamaño, fechas, nulos y duplicados.
+- [ ] Revisar `vq_score` y decidir si se puede usar.
+- [ ] Estimar cuántos videos tienen hashtags, texto y, al menos, 30 días de antigüedad.
+- [ ] Guardar el perfil en `reports/`.
+
+**Criterios de salida:**
+
+- Los valores reales de registros, tamaño y período reemplazan las estimaciones en el README.
+- Queda registrada la decisión de seguir con este dataset o cambiarlo.
+- Hay suficientes filas utilizables para el análisis por rubro y mes.
+
+**Si falla:** volver a evaluar las fuentes antes de pasar a la Fase 2. `tiagozip/tiktok` es una alternativa con columna de idioma, pero pesa 1,58 TB en total, tiene acceso restringido y se debería revisar su licencia.
+
+### Fase 2: Pipeline declarativo
+
+**Objetivo:** convertir los datos crudos en una tabla limpia, con rubro e idioma.
+
+- [ ] Implementar `clean` y sus pruebas.
+- [ ] Definir el formato común, con columnas como `platform` y `post_type`, para admitir otras fuentes.
+- [ ] Crear `config/rubros.yaml` con la taxonomía inicial.
+- [ ] Implementar `assign_rubro` y sus pruebas.
+- [ ] Implementar la detección de idioma y generar la tabla `id → idioma`.
+- [ ] Combinar las tablas y escribir el resultado con `sink_parquet`.
+- [ ] Revisar a mano una muestra por rubro para estimar la precisión de la taxonomía.
+- [ ] Guardar ejemplos de `explain()`, con y sin optimización, para el informe.
+- [ ] Medir tiempo y memoria en la corrida completa.
+
+**Criterios de salida:**
+
+- El pipeline corre de principio a fin sobre todo el dataset.
+- Cobertura y precisión de rubros están medidas y son aceptables para el análisis.
+- Las transformaciones no usan `map_elements`.
+
+### Fase 3: Puntaje y variables
+
+**Objetivo:** obtener la tabla analítica lista para los modelos y el panel.
+
+- [ ] Implementar `with_engagement_score` y su etiqueta.
+- [ ] Probar los valores con casos calculados a mano.
+- [ ] Analizar la sensibilidad de la etiqueta a pesos, `k` y `α`.
+- [ ] Implementar las variables de contenido y calendario.
+- [ ] Implementar `with_creator_history` y su prueba de no fuga.
+- [ ] Implementar los agregados por rubro y período.
+- [ ] Definir la partición temporal.
+
+**Criterios de salida:**
+
+- Hay cerca de un 10 % de positivos por rubro y mes.
+- Una prueba confirma que las métricas de un video no alteran su propio historial.
+- Los parámetros elegidos quedan justificados en `ARCHITECTURE.md`.
+
+### Fase 4: Temas y tendencias
+
+**Objetivo:** descubrir temas por rubro y detectar los emergentes.
+
+- [ ] Implementar la limpieza de texto, incluida la lista de hashtags genéricos.
+- [ ] Entrenar primero con un solo rubro para validar el enfoque.
+- [ ] Buscar `k` con Silhouette, estabilidad y revisión de términos.
+- [ ] Extender el entrenamiento a todos los rubros e idiomas.
+- [ ] Asignar un tema a cada publicación.
+- [ ] Calcular participación semanal y puntaje `Z`.
+- [ ] Guardar resultados en `artifacts/trends/`.
+
+**Criterios de salida:**
+
+- Silhouette y estabilidad están registradas por rubro.
+- Los temas principales de cada rubro se pueden interpretar al leer sus términos y ejemplos.
+- Se validaron a mano algunos temas emergentes con publicaciones reales.
+
+### Fase 5: Clasificador de viralidad
+
+**Objetivo:** estimar el potencial de una publicación usando solo datos disponibles antes de publicarla.
+
+- [ ] Implementar la partición temporal y sus pruebas.
+- [ ] Agregar una prueba que impida el ingreso de columnas prohibidas.
+- [ ] Entrenar `DummyClassifier` como referencia.
+- [ ] Entrenar la regresión logística con y sin historial del creador.
+- [ ] Entrenar Random Forest con y sin historial del creador.
+- [ ] Elegir modelo y umbral en validación.
+- [ ] Evaluar en prueba una sola vez: ROC-AUC, PR-AUC, F1, matriz de confusión y calibración.
+- [ ] Desglosar resultados por rubro, idioma y creadores no vistos.
+- [ ] Guardar modelo, metadatos y métricas.
+
+**Criterios de salida:**
+
+- El modelo elegido supera a la referencia en PR-AUC, o se documenta que el contenido no predice lo suficiente.
+- Los resultados con y sin historial están reportados.
+- La elección del algoritmo queda justificada con datos.
+
+Un resultado modesto es válido si está bien medido. **Sospechar de un ROC-AUC muy alto:** suele indicar fuga de información.
+
+### Fase 6: Interfaz gráfica
+
+**Objetivo:** hacer que todo lo anterior se pueda usar desde el panel.
+
+- [ ] Crear `src/ui/app.py`, `state.py` y `charts.py`.
+- [ ] Implementar la página Panorama.
+- [ ] Implementar la página Tendencias.
+- [ ] Implementar la página Simulador, con un aviso sobre sus límites.
+- [ ] Implementar la página Modelos.
+- [ ] Manejar los casos sin datos y los artefactos faltantes.
+- [ ] Agregar pruebas de humo con `streamlit.testing`.
+
+**Criterios de salida:**
+
+- Las cuatro páginas funcionan con datos reales, en una instalación limpia.
+- Los filtros responden en un tiempo aceptable para una demostración.
+- El simulador usa exactamente el mismo preprocesamiento que el entrenamiento.
+
+### Fase 7: Ampliación a publicaciones de Instagram (opcional)
+
+**Objetivo:** sumar publicaciones de Instagram mediante el formato común.
+
+**Condición para empezar:** Fases 0 a 5 completas, Fase 6 avanzada y condiciones de uso confirmadas, a más tardar el 27/11. Si no se cumple, esta fase se omite y se presenta como mejora futura.
+
+- [ ] Revisar el acceso y las condiciones del [Instagram Influencer Dataset](https://github.com/ksb2043/instagram_influencer_dataset).
+- [ ] Descargar solo los metadatos JSON (~37 GB), sin las imágenes.
+- [ ] Convertir los JSON a Parquet.
+- [ ] Mapear los datos al formato común.
+- [ ] Definir el puntaje sin vistas, si se confirma que no están disponibles.
+- [ ] Comparar sus 9 categorías con los rubros de la taxonomía.
+- [ ] Entrenar modelos específicos para esta plataforma.
+- [ ] Agregar un selector de plataforma al panel.
+
+**Criterios de salida:**
+
+- Cada publicación se compara solo con publicaciones de su misma plataforma y tipo.
+- El panel indica que estos datos corresponden a influencers y no a toda la plataforma.
+- El flujo de TikTok sigue funcionando.
+
+### Fase 8: Informe y cierre
+
+**Objetivo:** dejar la entrega lista.
+
+- [ ] Completar los resultados en `ARCHITECTURE.md` (§7).
+- [ ] Redactar `reports/informe_final.md` con los 10 puntos de la cátedra.
+- [ ] Incorporar figuras y capturas del panel.
+- [ ] Probar el README desde cero, en un entorno limpio.
+- [ ] Ejecutar todo el pipeline y todas las pruebas.
+- [ ] Preparar y ensayar la demostración.
+- [ ] Publicar el repositorio y verificar el acceso de la cátedra.
+
+**Criterios de salida:**
+
+- Cada requisito de la especificación está cumplido y es verificable.
+- Todos los valores del informe provienen de la corrida final.
+
+## Riesgos
+
+| Riesgo | Impacto | Respuesta |
+|---|---|---|
+| La licencia del dataset no permite el uso previsto | Alto | Resolverlo en la Fase 1, antes de construir sobre él |
+| Pocas publicaciones quedan con rubro | Alto | Ampliar la taxonomía o reducir los rubros |
+| Falta de memoria al usar ventanas `.over()` | Medio | Procesar por partes o trabajar con una muestra documentada |
+| Los temas son poco interpretables | Medio | Mejorar la limpieza y el filtro de hashtags genéricos |
+| El contenido predice poco la viralidad | Medio | Reportarlo honestamente; las tendencias siguen aportando valor |
+| Falta tiempo para Instagram | Bajo | Presentarlo como mejora futura |
+
+## Registro de decisiones
+
+| ID | Fecha | Decisión | Motivo |
+|---|---|---|---|
+| D1 | 2026-10-30 | Proyecto n.º 9 de la cátedra, con Polars, scikit-learn y Streamlit | Definido al iniciar el proyecto |
+| D2 | 2026-10-30 | `TikTok-10M` como fuente inicial | Combina escala, texto y métricas; sujeto a confirmar su licencia |
+| D3 | 2026-10-30 | Las métricas del propio video no entran al clasificador | Se usan para calcular la etiqueta y producirían fuga de información |
+| D4 | 2026-10-30 | Rubro derivado de hashtags | El dataset no incluye esa columna |
+| D5 | 2026-10-30 | Instagram como fase opcional, cuando gran parte del sistema esté funcionando | Amplía el alcance sin poner en riesgo la entrega |
+| D6 | 2026-10-30 | El avance del 5/11 muestra el procesamiento de datos reales, sin interfaz | La interfaz no se requiere para esa fecha |
+
+## Bitácora de progreso
+
+Agrega las entradas nuevas al principio.
+
+### 2026-10-30: Documentación inicial
+
+- **Fase:** previa a la Fase 0.
+- **Hecho:**
+  - Se redactaron `STRUCTURE.md`, `ARCHITECTURE.md`, `README.md` y este plan.
+  - Se evaluaron fuentes de datos públicas y se revisó la ficha de `TikTok-10M`.
+  - Se ejecutaron los fragmentos de código de `ARCHITECTURE.md` con Polars 2.1.0, sobre 200.000 filas sintéticas.
+  - Se definió el calendario hacia el avance del 5/11 y la entrega final del 4/12.
+  - Se hizo el primer commit, solo con documentación y el enunciado.
+- **Decisiones:** D1 a D6.
+- **Problemas o pendientes:** falta confirmar la licencia del dataset y los formatos reales de `challenges`, `stats_time` e `is_ad`. Todavía no se probó nada con datos reales.
+- **Próximo paso:** iniciar la Fase 0.
+
+### Plantilla
+
+```markdown
+### AAAA-MM-DD: Título breve
+
+- **Fase:**
+- **Hecho:**
+- **Decisiones:**
+- **Problemas o pendientes:**
+- **Próximo paso:**
+```
