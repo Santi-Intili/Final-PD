@@ -1,0 +1,16 @@
+# Datos y artefactos: se regeneran con el pipeline y no se redistribuyen.
+# La barra inicial importa: sin ella también se ignoraría src/data/.
+/data/*
+!/data/.gitkeep
+/artifacts/*
+!/artifacts/.gitkeep
+
+# Configuración local de cada máquina
+.env
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/

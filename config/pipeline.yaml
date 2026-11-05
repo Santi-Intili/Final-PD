@@ -1,0 +1,20 @@
+# Parámetros del pipeline. Las rutas son relativas a FINAL_PD_HOME, o a la raíz del repositorio.
+paths:
+  raw: data/raw/tiktok_10m
+  interim: data/interim
+  processed: data/processed
+  artifacts: artifacts
+
+clean:
+  min_age_days: 30
+
+engagement:
+  weights: {digg_count: 1, comment_count: 2, share_count: 3, collect_count: 3}
+  k: 1000
+  alpha: 0.5
+  viral_quantile: 0.90
+
+# No describen un tema, así que se excluyen de los rankings de hashtags.
+generic_hashtags: [fyp, foryou, foryoupage, fy, fypage, fypシ, viral, trending, parati, xyzbca, xyzabc, tiktok, viralvideo, viralvideos, trend, explore, explorepage, capcut, foryourpage, fypツ, fypage, fypviral, goviral]
+
+seed: 42

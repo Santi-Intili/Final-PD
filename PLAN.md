@@ -6,20 +6,20 @@ Guía de trabajo del proyecto: qué se construye, en qué orden y cómo se sabe 
 
 ## Estado general
 
-**Fase actual:** Fase 0, base del proyecto.
+**Fase actual:** Fase 2, pipeline declarativo.
 **Próximo hito:** presentación de avance, jueves 5 de noviembre de 2026.
 **Entrega final:** viernes 4 de diciembre de 2026.
 **Integrantes:** Santiago Intili y Nicolas Rivero.
 
 | Fase | Objetivo | Estado |
 |---|---|---|
-| 0 | Base del proyecto | Pendiente |
-| 1 | Conocer y validar los datos | Pendiente |
-| 2 | Pipeline declarativo | Pendiente |
-| 3 | Puntaje y variables | Pendiente |
+| 0 | Base del proyecto | En curso |
+| 1 | Conocer y validar los datos | En curso |
+| 2 | Pipeline declarativo | En curso |
+| 3 | Puntaje y variables | En curso |
 | 4 | Temas y tendencias | Pendiente |
 | 5 | Clasificador de viralidad | Pendiente |
-| 6 | Interfaz gráfica | Pendiente |
+| 6 | Interfaz gráfica | En curso |
 | 7 | Ampliación a Instagram (opcional) | Pendiente |
 | 8 | Informe y cierre | Pendiente |
 
@@ -41,11 +41,11 @@ Instagram (Fase 7) no tiene un período reservado; ver su condición para empeza
 
 No requiere interfaz. El objetivo es mostrar una base que ya procesa datos reales:
 
-- [ ] Repositorio instalable, con estructura y pruebas (Fase 0).
-- [ ] Dataset descargado y perfil real: registros, atributos, tamaño, período y nulos (Fase 1).
-- [ ] Primera versión de `clean` y `assign_rubro`, ejecutada con el dataset real (Fase 2).
-- [ ] Salida de `explain()` que demuestre el plan optimizado de Polars (Fase 2).
-- [ ] Primer agregado por rubro, con su cobertura (Fase 2).
+- [x] Repositorio instalable, con estructura y pruebas (Fase 0).
+- [x] Dataset descargado y perfil real: registros, atributos, tamaño, período y nulos (Fase 1).
+- [x] Primera versión de `clean` y `assign_rubro`, ejecutada con el dataset real (Fase 2).
+- [x] Salida de `explain()` que demuestre el plan optimizado de Polars (Fase 2).
+- [x] Primer agregado por rubro, con su cobertura (Fase 2).
 
 **Para consultar en la presentación:** si la cátedra acepta `TikTok-10M`, cuya licencia figura como `other` y sin términos visibles.
 
@@ -109,13 +109,13 @@ Una fase está completa cuando:
 
 **Objetivo:** dejar un repositorio instalable y probado.
 
-- [ ] Crear `pyproject.toml` con dependencias y extra `dev`.
-- [ ] Generar `uv.lock` y fijar Python 3.12.
-- [ ] Crear `.gitignore`, que excluya `data/`, `artifacts/` y `.venv/`.
+- [x] Crear `pyproject.toml` con dependencias y extra `dev`.
+- [x] Generar `uv.lock` y fijar Python 3.12.
+- [x] Crear `.gitignore`, que excluya `data/`, `artifacts/` y `.venv/`.
 - [ ] Crear la estructura de [STRUCTURE.md](STRUCTURE.md).
-- [ ] Crear `config/pipeline.yaml` y `src/config.py`.
-- [ ] Crear `src/pipeline/run.py` con sus etapas vacías.
-- [ ] Agregar una prueba mínima.
+- [x] Crear `config/pipeline.yaml` y `src/config.py`.
+- [x] Crear `src/pipeline/run.py` con sus etapas vacías.
+- [x] Agregar una prueba mínima.
 - [x] Hacer el primer commit (documentación inicial).
 
 **Criterios de salida:**
@@ -129,13 +129,13 @@ Una fase está completa cuando:
 **Objetivo:** confirmar que el dataset sirve, antes de construir sobre él.
 
 - [ ] Confirmar las condiciones de uso del dataset.
-- [ ] Descargar el dataset en `data/raw/tiktok_10m/`.
-- [ ] Escribir `src/data/schema.py` con el esquema real.
-- [ ] Verificar los formatos de `challenges`, `stats_time` e `is_ad`.
-- [ ] Escribir `src/data/profiling.py`: registros, atributos, tamaño, fechas, nulos y duplicados.
+- [x] Descargar el dataset en `data/raw/tiktok_10m/`.
+- [x] Escribir `src/data/schema.py` con el esquema real.
+- [x] Verificar los formatos de `challenges`, `stats_time` e `is_ad`.
+- [x] Escribir `src/data/profiling.py`: registros, atributos, tamaño, fechas, nulos y duplicados.
 - [ ] Revisar `vq_score` y decidir si se puede usar.
 - [ ] Estimar cuántos videos tienen hashtags, texto y, al menos, 30 días de antigüedad.
-- [ ] Guardar el perfil en `reports/`.
+- [x] Guardar el perfil en `reports/`.
 
 **Criterios de salida:**
 
@@ -149,14 +149,14 @@ Una fase está completa cuando:
 
 **Objetivo:** convertir los datos crudos en una tabla limpia, con rubro e idioma.
 
-- [ ] Implementar `clean` y sus pruebas.
+- [x] Implementar `clean` y sus pruebas.
 - [ ] Definir el formato común, con columnas como `platform` y `post_type`, para admitir otras fuentes.
-- [ ] Crear `config/rubros.yaml` con la taxonomía inicial.
-- [ ] Implementar `assign_rubro` y sus pruebas.
+- [x] Crear `config/rubros.yaml` con la taxonomía inicial.
+- [x] Implementar `assign_rubro` y sus pruebas.
 - [ ] Implementar la detección de idioma y generar la tabla `id → idioma`.
 - [ ] Combinar las tablas y escribir el resultado con `sink_parquet`.
 - [ ] Revisar a mano una muestra por rubro para estimar la precisión de la taxonomía.
-- [ ] Guardar ejemplos de `explain()`, con y sin optimización, para el informe.
+- [x] Guardar ejemplos de `explain()`, con y sin optimización, para el informe.
 - [ ] Medir tiempo y memoria en la corrida completa.
 
 **Criterios de salida:**
@@ -169,12 +169,12 @@ Una fase está completa cuando:
 
 **Objetivo:** obtener la tabla analítica lista para los modelos y el panel.
 
-- [ ] Implementar `with_engagement_score` y su etiqueta.
-- [ ] Probar los valores con casos calculados a mano.
+- [x] Implementar `with_engagement_score` y su etiqueta.
+- [x] Probar los valores con casos calculados a mano.
 - [ ] Analizar la sensibilidad de la etiqueta a pesos, `k` y `α`.
 - [ ] Implementar las variables de contenido y calendario.
 - [ ] Implementar `with_creator_history` y su prueba de no fuga.
-- [ ] Implementar los agregados por rubro y período.
+- [x] Implementar los agregados por rubro y período.
 - [ ] Definir la partición temporal.
 
 **Criterios de salida:**
@@ -300,10 +300,31 @@ Un resultado modesto es válido si está bien medido. **Sospechar de un ROC-AUC 
 | D4 | 2026-10-30 | Rubro derivado de hashtags | El dataset no incluye esa columna |
 | D5 | 2026-10-30 | Instagram como fase opcional, cuando gran parte del sistema esté funcionando | Amplía el alcance sin poner en riesgo la entrega |
 | D6 | 2026-10-30 | El avance del 5/11 muestra el procesamiento de datos reales, sin interfaz | La interfaz no se requiere para esa fecha |
+| D7 | 2026-11-04 | Se suma una primera versión del panel al avance del 5/11; reemplaza parcialmente a D6 | Se pidió que el sistema fuera más visual |
+| D8 | 2026-11-04 | `data/` y `artifacts/` pueden vivir fuera del repositorio mediante `FINAL_PD_HOME` | El repositorio está en OneDrive y el dataset pesa 9,8 GB |
+| D9 | 2026-11-04 | El pipeline usa la mitad de los núcleos y prioridad baja | La primera corrida saturó la máquina |
 
 ## Bitácora de progreso
 
 Agrega las entradas nuevas al principio.
+
+### 2026-11-04: Primera corrida con datos reales
+
+- **Fase:** 0 a 3 y comienzo de la 6.
+- **Hecho:**
+  - Se creó la base del proyecto y se descargó el dataset completo.
+  - Corrieron con datos reales la limpieza, la asignación de rubro, el puntaje y los agregados.
+  - Se crearon las páginas de inicio y Panorama.
+- **Resultados:** 10.000.000 de registros y 6.292.618 tras la limpieza. El 23,01 % recibió rubro (1.447.906 videos), y el 10,03 % de ellos quedó marcado como viral.
+- **Correcciones al diseño:** `is_ad` usa `t` y `f`, de modo que el filtro original no excluía anuncios. El formato por defecto de `stats_time` daba 100 % de nulos y habría descartado todos los videos.
+- **Decisiones:** D7 a D9.
+- **Problemas o pendientes:**
+  - La cobertura de 23 % es baja; falta decidir si se amplía la taxonomía.
+  - No se revisó a mano la precisión de los rubros. Una muestra de Tecnología ya muestra falsos positivos, como `ai` o `robot` en videos de otros temas.
+  - Falta la detección de idioma.
+  - Falta confirmar la licencia con la cátedra.
+  - Falta volver a medir la corrida completa con el límite de hilos.
+- **Próximo paso:** preparar el avance del 5/11 y luego revisar la taxonomía.
 
 ### 2026-10-30: Documentación inicial
 

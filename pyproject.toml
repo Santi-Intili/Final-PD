@@ -1,0 +1,32 @@
+[project]
+name = "final-pd"
+version = "0.1.0"
+description = "Detector de tendencias virales por rubro. Proyecto Final de Programación Declarativa."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "huggingface-hub[cli]>=0.30",
+    "plotly>=5.24",
+    "polars>=2.0",
+    "psutil>=5.9",
+    "pyyaml>=6.0",
+    "scikit-learn>=1.5",
+    "streamlit>=1.40",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100

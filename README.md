@@ -6,7 +6,7 @@ Proyecto Final de Programación Declarativa, Python, Ciclo 2026. Universidad Bla
 
 **Integrantes:** Santiago Intili y Nicolas Rivero.
 
-> **Estado actual:** en desarrollo, todavía sin código. Los comandos de este documento muestran cómo se usará el sistema cuando esté implementado. El avance se registra en [PLAN.md](PLAN.md).
+> **Estado actual:** en desarrollo. Ya funcionan la limpieza, la asignación de rubro, el puntaje y las páginas de inicio y Panorama, con el dataset real. Faltan la detección de idioma, los modelos de IA y las páginas Tendencias, Simulador y Modelos. El avance se registra en [PLAN.md](PLAN.md).
 
 ## Qué problema resuelve
 
@@ -71,6 +71,8 @@ pip install -e ".[dev]"
 
 **2. Descarga los datos**
 
+El dataset pesa 9,8 GB. Si el repositorio está dentro de OneDrive o Dropbox, copia `.env.example` como `.env` y define `FINAL_PD_HOME` con una carpeta fuera de ella; `data/` y `artifacts/` se usarán allí.
+
 ```bash
 uv run hf download The-data-company/TikTok-10M --repo-type dataset --local-dir data/raw/tiktok_10m
 ```
@@ -105,10 +107,11 @@ La fuente inicial es [`The-data-company/TikTok-10M`](https://huggingface.co/data
 
 | Aspecto | Detalle |
 |---|---|
-| **Registros** | ~6,65 millones, según el visor de Hugging Face (el nombre dice 10M) |
+| **Registros** | 10.000.000 (9.985.545 identificadores únicos) de 3.165.834 creadores |
 | **Atributos** | 55 |
 | **Formato** | Parquet |
-| **Tamaño y período** | No publicados; se medirán al cargar los datos |
+| **Tamaño** | 9,78 GB en 10 archivos, ordenados de mayor a menor cantidad de likes |
+| **Período** | Publicaciones de septiembre de 2021 a julio de 2025; métricas capturadas de marzo a julio de 2025 |
 | **Licencia** | Figura como `other`, sin términos visibles; pendiente de confirmar |
 
 Las variables más importantes son:
@@ -127,7 +130,7 @@ Las variables más importantes son:
 | Seguidores | El engagement se mide en relación con las vistas |
 | Métricas a lo largo del tiempo | Se trabaja con una sola captura por video; queda como mejora futura |
 
-No se sabe cómo se seleccionaron los videos del dataset, de modo que las tendencias describen este conjunto de datos y no necesariamente a toda la plataforma.
+Según su ficha, el dataset se centra en contenido en tendencia con puntos de interés de Estados Unidos, por lo que las tendencias describen este conjunto de datos y no a toda la plataforma.
 
 **Próxima ampliación:** el plan incluye sumar publicaciones de Instagram mediante el [Instagram Influencer Dataset](https://github.com/ksb2043/instagram_influencer_dataset), si se confirman sus condiciones de uso. Los detalles están en [PLAN.md](PLAN.md#fase-7-ampliación-a-publicaciones-de-instagram-opcional).
 

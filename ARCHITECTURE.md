@@ -98,24 +98,26 @@ def clean(lf: pl.LazyFrame) -> pl.LazyFrame:
     return (
         lf.with_columns(
             pl.from_epoch("create_time", time_unit="s").alias("created_at"),
-            pl.col("stats_time").str.to_datetime(strict=False).alias("measured_at"),
+            pl.col("stats_time")
+            .str.to_datetime(TIMESTAMP_FORMAT, time_zone="UTC", strict=False)
+            .alias("measured_at"),
         )
         .with_columns(
             (pl.col("measured_at") - pl.col("created_at")).dt.total_days().alias("age_days")
         )
         .filter(
             (pl.col("play_count") > 0)
-            & (pl.col("is_ad") != "true")
+            & (pl.col("is_ad") == "f")
             & (pl.col("age_days") >= 30)
         )
     )
 ```
 
-Los formatos reales de `stats_time` e `is_ad` se confirmarán en `schema.py` antes de la primera corrida. El umbral de 30 días reduce el sesgo contra videos recientes, que han tenido menos tiempo para acumular métricas.
+Los formatos reales están documentados en `src/data/schema.py`: `is_ad` usa `t` y `f`, y `stats_time` trae zona horaria abreviada (`+02`), por lo que requiere el formato `%Y-%m-%d %H:%M:%S%.f%#z`. El umbral de 30 días reduce el sesgo contra videos recientes, que han tenido menos tiempo para acumular métricas.
 
 ### 3.5 Asignación de rubro
 
-1. Se separa y normaliza `challenges`. Su formato exacto se debe verificar, ya que el visor solo lo declara como texto.
+1. Se decodifica `challenges`, un arreglo JSON guardado como `Binary`, y se normalizan sus hashtags.
 2. `explode` genera una fila por hashtag.
 3. Un `join` interno con la taxonomía asigna rubros candidatos.
 4. `group_by(id, rubro)` cuenta coincidencias.
@@ -362,13 +364,13 @@ Esta sección se completa desde `artifacts/metrics/` tras la corrida final.
 
 | Resultado | Valor |
 |---|---|
-| Registros y tamaño procesados | *a medir* |
-| Cobertura de rubros | *a medir* |
+| Registros y tamaño procesados | 10.000.000 registros y 9,78 GB; 6.292.618 tras la limpieza |
+| Cobertura de rubros | 23,01 % (1.447.906 videos), con la primera versión de la taxonomía |
 | Precisión de la taxonomía en la muestra revisada | *a medir* |
 | $k$ y Silhouette por rubro | *a medir* |
 | ROC-AUC, PR-AUC y F1 en prueba, por modelo | *a medir* |
 | Matriz de confusión del modelo elegido | *a medir* |
-| Tiempo y memoria máxima de cada etapa | *a medir* |
+| Tiempo y memoria máxima de cada etapa | Primera corrida, sin límites: `ingest` 114 s y `features` 41 s, con un pico de 10,35 GB. Se debe volver a medir con el límite de hilos |
 
 ## 8. Interfaz gráfica
 

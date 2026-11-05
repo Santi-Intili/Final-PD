@@ -1,6 +1,6 @@
 # Estructura del repositorio
 
-> **Estado:** estructura objetivo. Este árbol define el contrato de implementación. A la fecha, el repositorio solo contiene la documentación y el enunciado de la cátedra.
+> **Estado:** estructura objetivo. Este árbol define el contrato de implementación; los módulos de `src/models` y algunas páginas todavía no existen.
 
 ## Árbol de directorios
 

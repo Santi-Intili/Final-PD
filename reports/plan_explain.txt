@@ -1,0 +1,40 @@
+PLAN SIN OPTIMIZAR
+
+AGGREGATE[maintain_order: false]
+  [col("play_count").median()] BY [col("user_verified")]
+  FROM
+  FILTER (col("duration") > 0)
+  FROM
+    UNIQUE[maintain_order: false, keep_strategy: Any] BY Some(["id"])
+      FILTER (((col("play_count") > 0) & (col("is_ad") == "f")) & (col("age_days") >= 30))
+      FROM
+         WITH_COLUMNS:
+         [((col("measured_at") - col("created_at"))).dt.total_days().alias("age_days")] 
+           WITH_COLUMNS:
+           [(col("create_time") * 1000000).strict_cast(Datetime('μs')).dt.replace_time_zone(["raise"]).alias("created_at"), col("stats_time").str.strptime(["raise"]).alias("measured_at")] 
+            SELECT [col("id"), col("user_id"), col("create_time"), col("stats_time"), col("desc"), col("challenges"), col("is_ad"), col("user_verified"), col("music_original"), col("duration"), col("play_count"), col("digg_count"), col("comment_count"), col("share_count"), col("collect_count")]
+              Parquet SCAN [C:/Users/nrive/final-pd-data/data/raw/tiktok_10m/data/train-00000-of-00010.parquet, ... 9 other sources]
+              PROJECT */55 COLUMNS
+              ESTIMATED ROWS: 10000000
+
+PLAN OPTIMIZADO
+
+AGGREGATE[maintain_order: false]
+  [col("play_count").median()] BY [col("user_verified")]
+  FROM
+  simple π 2/2 ["user_verified", "play_count"]
+    UNIQUE[maintain_order: false, keep_strategy: Any] BY Some(["id"])
+      simple π 3/3 ["user_verified", "play_count", ... 1 other column]
+        FILTER col("age_days") >= 30
+        FROM
+          simple π 4/4 ["user_verified", "play_count", ... 2 other columns]
+             WITH_COLUMNS:
+             [((col("measured_at") - col("created_at"))).dt.total_days().alias("age_days")] 
+              simple π 5/5 ["id", "user_verified", ... 3 other columns]
+                 WITH_COLUMNS:
+                 [(col("create_time") * 1000000).strict_cast(Datetime('μs')).dt.replace_time_zone(["raise"]).alias("created_at"), col("stats_time").str.strptime(["raise"]).alias("measured_at")] 
+                  simple π 5/5 ["id", "create_time", ... 3 other columns]
+                    Parquet SCAN [C:/Users/nrive/final-pd-data/data/raw/tiktok_10m/data/train-00000-of-00010.parquet, ... 9 other sources]
+                    PROJECT 7/55 COLUMNS
+                    SELECTION: ((col("duration") > 0) & (col("is_ad") == "f")) & (col("play_count") > 0)
+                    ESTIMATED ROWS: 10000000
