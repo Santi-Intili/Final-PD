@@ -6,24 +6,24 @@ Guía de trabajo del proyecto: qué se construye, en qué orden y cómo se sabe 
 
 ## Estado general
 
-**Fase actual:** Fase 2, pipeline declarativo.
-**Próximo hito:** presentación de avance, jueves 5 de noviembre de 2026.
+**Fase actual:** Fase 8, informe y cierre.
+**Próximo hito:** entrega final, viernes 4 de diciembre de 2026.
 **Entrega final:** viernes 4 de diciembre de 2026.
 **Integrantes:** Santiago Intili y Nicolas Rivero.
 
 | Fase | Objetivo | Estado |
 |---|---|---|
-| 0 | Base del proyecto | En curso |
-| 1 | Conocer y validar los datos | En curso |
-| 2 | Pipeline declarativo | En curso |
-| 3 | Puntaje y variables | En curso |
-| 4 | Temas y tendencias | Pendiente |
-| 5 | Clasificador de viralidad | Pendiente |
-| 6 | Interfaz gráfica | En curso |
-| 7 | Ampliación a Instagram (opcional) | Pendiente |
-| 8 | Informe y cierre | Pendiente |
+| 0 | Base del proyecto | Completa |
+| 1 | Conocer y validar los datos | Completa (licencia sin confirmar) |
+| 2 | Pipeline declarativo | Completa (sin revisión manual de rubros) |
+| 3 | Puntaje y variables | Completa (sin análisis de sensibilidad) |
+| 4 | Temas y tendencias | Completa |
+| 5 | Clasificador de viralidad | Completa |
+| 6 | Interfaz gráfica | Completa |
+| 7 | Ampliación a Instagram (opcional) | Omitida; queda como mejora futura |
+| 8 | Informe y cierre | En curso |
 
-**Estados posibles:** Pendiente, En curso, Bloqueada y Completa.
+**Estados posibles:** Pendiente, En curso, Bloqueada, Completa y Omitida. Lo que figura entre paréntesis quedó sin hacer y se informa como limitación.
 
 ## Calendario
 
@@ -112,7 +112,7 @@ Una fase está completa cuando:
 - [x] Crear `pyproject.toml` con dependencias y extra `dev`.
 - [x] Generar `uv.lock` y fijar Python 3.12.
 - [x] Crear `.gitignore`, que excluya `data/`, `artifacts/` y `.venv/`.
-- [ ] Crear la estructura de [STRUCTURE.md](STRUCTURE.md).
+- [x] Crear la estructura de [STRUCTURE.md](STRUCTURE.md).
 - [x] Crear `config/pipeline.yaml` y `src/config.py`.
 - [x] Crear `src/pipeline/run.py` con sus etapas vacías.
 - [x] Agregar una prueba mínima.
@@ -133,8 +133,8 @@ Una fase está completa cuando:
 - [x] Escribir `src/data/schema.py` con el esquema real.
 - [x] Verificar los formatos de `challenges`, `stats_time` e `is_ad`.
 - [x] Escribir `src/data/profiling.py`: registros, atributos, tamaño, fechas, nulos y duplicados.
-- [ ] Revisar `vq_score` y decidir si se puede usar.
-- [ ] Estimar cuántos videos tienen hashtags, texto y, al menos, 30 días de antigüedad.
+- [x] Revisar `vq_score` y decidir si se puede usar: no se usa, porque no está documentado que exista antes de publicar.
+- [x] Estimar cuántos videos tienen hashtags, texto y, al menos, 30 días de antigüedad.
 - [x] Guardar el perfil en `reports/`.
 
 **Criterios de salida:**
@@ -150,14 +150,14 @@ Una fase está completa cuando:
 **Objetivo:** convertir los datos crudos en una tabla limpia, con rubro e idioma.
 
 - [x] Implementar `clean` y sus pruebas.
-- [ ] Definir el formato común, con columnas como `platform` y `post_type`, para admitir otras fuentes.
+- [ ] Definir el formato común, con columnas como `platform` y `post_type`, para admitir otras fuentes. Se omitió junto con la Fase 7.
 - [x] Crear `config/rubros.yaml` con la taxonomía inicial.
 - [x] Implementar `assign_rubro` y sus pruebas.
-- [ ] Implementar la detección de idioma y generar la tabla `id → idioma`.
-- [ ] Combinar las tablas y escribir el resultado con `sink_parquet`.
+- [x] Implementar la detección de idioma y generar la tabla `id → idioma`.
+- [x] Combinar las tablas y escribir el resultado con `sink_parquet`.
 - [ ] Revisar a mano una muestra por rubro para estimar la precisión de la taxonomía.
 - [x] Guardar ejemplos de `explain()`, con y sin optimización, para el informe.
-- [ ] Medir tiempo y memoria en la corrida completa.
+- [x] Medir tiempo y memoria en la corrida completa.
 
 **Criterios de salida:**
 
@@ -172,10 +172,10 @@ Una fase está completa cuando:
 - [x] Implementar `with_engagement_score` y su etiqueta.
 - [x] Probar los valores con casos calculados a mano.
 - [ ] Analizar la sensibilidad de la etiqueta a pesos, `k` y `α`.
-- [ ] Implementar las variables de contenido y calendario.
-- [ ] Implementar `with_creator_history` y su prueba de no fuga.
+- [x] Implementar las variables de contenido y calendario.
+- [x] Implementar `with_creator_history` y su prueba de no fuga.
 - [x] Implementar los agregados por rubro y período.
-- [ ] Definir la partición temporal.
+- [x] Definir la partición temporal.
 
 **Criterios de salida:**
 
@@ -187,13 +187,13 @@ Una fase está completa cuando:
 
 **Objetivo:** descubrir temas por rubro y detectar los emergentes.
 
-- [ ] Implementar la limpieza de texto, incluida la lista de hashtags genéricos.
-- [ ] Entrenar primero con un solo rubro para validar el enfoque.
-- [ ] Buscar `k` con Silhouette, estabilidad y revisión de términos.
-- [ ] Extender el entrenamiento a todos los rubros e idiomas.
-- [ ] Asignar un tema a cada publicación.
-- [ ] Calcular participación semanal y puntaje `Z`.
-- [ ] Guardar resultados en `artifacts/trends/`.
+- [x] Implementar la limpieza de texto, incluida la lista de hashtags genéricos.
+- [x] Entrenar primero con un solo rubro para validar el enfoque.
+- [x] Buscar `k` con Silhouette, estabilidad y revisión de términos.
+- [x] Extender el entrenamiento a todos los rubros (un modelo por rubro; ver D12).
+- [x] Asignar un tema a cada publicación.
+- [x] Calcular participación semanal y puntaje `Z`.
+- [x] Guardar resultados en `artifacts/trends/`.
 
 **Criterios de salida:**
 
@@ -205,15 +205,15 @@ Una fase está completa cuando:
 
 **Objetivo:** estimar el potencial de una publicación usando solo datos disponibles antes de publicarla.
 
-- [ ] Implementar la partición temporal y sus pruebas.
-- [ ] Agregar una prueba que impida el ingreso de columnas prohibidas.
-- [ ] Entrenar `DummyClassifier` como referencia.
-- [ ] Entrenar la regresión logística con y sin historial del creador.
-- [ ] Entrenar Random Forest con y sin historial del creador.
-- [ ] Elegir modelo y umbral en validación.
-- [ ] Evaluar en prueba una sola vez: ROC-AUC, PR-AUC, F1, matriz de confusión y calibración.
-- [ ] Desglosar resultados por rubro, idioma y creadores no vistos.
-- [ ] Guardar modelo, metadatos y métricas.
+- [x] Implementar la partición temporal y sus pruebas.
+- [x] Agregar una prueba que impida el ingreso de columnas prohibidas.
+- [x] Entrenar `DummyClassifier` como referencia.
+- [x] Entrenar la regresión logística con y sin historial del creador.
+- [ ] Entrenar Random Forest con y sin historial del creador. Solo sin historial (ver D15).
+- [x] Elegir modelo y umbral en validación.
+- [x] Evaluar en prueba una sola vez: ROC-AUC, PR-AUC, F1, matriz de confusión y calibración.
+- [x] Desglosar resultados por rubro, idioma y creadores no vistos.
+- [x] Guardar modelo, metadatos y métricas.
 
 **Criterios de salida:**
 
@@ -227,13 +227,13 @@ Un resultado modesto es válido si está bien medido. **Sospechar de un ROC-AUC 
 
 **Objetivo:** hacer que todo lo anterior se pueda usar desde el panel.
 
-- [ ] Crear `src/ui/app.py`, `state.py` y `charts.py`.
-- [ ] Implementar la página Panorama.
-- [ ] Implementar la página Tendencias.
-- [ ] Implementar la página Simulador, con un aviso sobre sus límites.
-- [ ] Implementar la página Modelos.
-- [ ] Manejar los casos sin datos y los artefactos faltantes.
-- [ ] Agregar pruebas de humo con `streamlit.testing`.
+- [x] Crear `src/ui/app.py`, `state.py` y `charts.py`.
+- [x] Implementar la página Panorama.
+- [x] Implementar la página Tendencias.
+- [x] Implementar la página Simulador, con un aviso sobre sus límites.
+- [x] Implementar la página Modelos.
+- [x] Manejar los casos sin datos y los artefactos faltantes.
+- [x] Agregar pruebas de humo con `streamlit.testing`.
 
 **Criterios de salida:**
 
@@ -266,11 +266,11 @@ Un resultado modesto es válido si está bien medido. **Sospechar de un ROC-AUC 
 
 **Objetivo:** dejar la entrega lista.
 
-- [ ] Completar los resultados en `ARCHITECTURE.md` (§7).
+- [x] Completar los resultados en `ARCHITECTURE.md` (§7).
 - [ ] Redactar `reports/informe_final.md` con los 10 puntos de la cátedra.
 - [ ] Incorporar figuras y capturas del panel.
 - [ ] Probar el README desde cero, en un entorno limpio.
-- [ ] Ejecutar todo el pipeline y todas las pruebas.
+- [x] Ejecutar todo el pipeline y todas las pruebas (salvo `ingest`, que no cambió desde el 5/11).
 - [ ] Preparar y ensayar la demostración.
 - [ ] Publicar el repositorio y verificar el acceso de la cátedra.
 
@@ -303,10 +303,40 @@ Un resultado modesto es válido si está bien medido. **Sospechar de un ROC-AUC 
 | D7 | 2026-11-04 | Se suma una primera versión del panel al avance del 5/11; reemplaza parcialmente a D6 | Se pidió que el sistema fuera más visual |
 | D8 | 2026-11-04 | `data/` y `artifacts/` pueden vivir fuera del repositorio mediante `FINAL_PD_HOME` | El repositorio está en OneDrive y el dataset pesa 9,8 GB |
 | D9 | 2026-11-04 | El pipeline usa la mitad de los núcleos y prioridad baja | La primera corrida saturó la máquina |
+| D10 | 2026-12-02 | Idioma por heurística de palabras frecuentes, vectorizada en Polars, en una tabla aparte que se combina con un join | Sin `map_elements` ni librerías por fila; demuestra la combinación de datasets |
+| D11 | 2026-12-02 | Temas con TF-IDF + LSA (100 componentes) + MiniBatchKMeans y unigramas | Sin LSA, k-means colapsaba y era inestable entre semillas; los bigramas perdían sentido al quitar semillas |
+| D12 | 2026-12-02 | Un modelo de temas por rubro, no por rubro e idioma | El español es el 6 % de los videos con rubro; los hashtags comparten idioma |
+| D13 | 2026-12-02 | Hora y día como categorías (one-hot), no cíclicas | Peso propio por franja y "¿Y si…?" directo en el simulador |
+| D14 | 2026-12-02 | El modelo final se calibra con sigmoide en validación | `class_weight="balanced"` infla las probabilidades que muestra el simulador |
+| D15 | 2026-12-02 | El modelo final no usa el historial del creador; la variante con historial se reporta aparte | El simulador no conoce la cuenta y el historial tiene fuga residual; Random Forest se entrena solo sin historial por tiempo |
+| D16 | 2026-12-02 | Navegación con `st.navigation` en una carpeta `vistas/` | Una carpeta `pages/` activaba el autodescubrimiento de Streamlit y competía con la navegación |
+| D17 | 2026-12-02 | La Fase 7 (Instagram) se omite | No se cumplió la condición de empezar antes del 27/11 |
 
 ## Bitácora de progreso
 
 Agrega las entradas nuevas al principio.
+
+### 2026-12-02: Idioma, temas, clasificador y rediseño del panel
+
+- **Fase:** cierre de las Fases 2 a 6; comienza la 8.
+- **Hecho:**
+  - Detección de idioma vectorizada en Polars, guardada en una tabla aparte y combinada con un join.
+  - Etapa `topics`: un modelo TF-IDF + LSA + MiniBatchKMeans por rubro, asignación de temas y puntaje `Z` semanal.
+  - Etapas `train` y `evaluate`: Dummy, regresión logística (con y sin historial) y Random Forest, con selección y calibración en validación y una única evaluación en prueba.
+  - Rediseño completo del panel: navegación con `st.navigation`, filtros globales, páginas Inicio, Panorama, Tendencias, Simulador y Modelos, y estados vacíos con el comando para generar cada artefacto.
+  - Pruebas nuevas: no fuga de columnas prohibidas, idioma, temas, entrenamiento, formatos y `AppTest` de cada página con un dataset sintético.
+  - Corrida real de `features`, `topics`, `train` y `evaluate`, y resultados en `ARCHITECTURE.md` (§7).
+- **Resultados:**
+  - Temas: `k = 16` en los 12 rubros, Silhouette entre 0,094 y 0,125, y 225 emergentes en 152 semanas.
+  - Modelo final (regresión logística calibrada, umbral 0,131) en prueba: ROC-AUC 0,660, PR-AUC 0,173 (azar: 0,099) y F1 0,247. Con historial del creador: PR-AUC 0,264.
+  - Ninguna etapa supera los 6 minutos ni los 5 GB, salvo `ingest` (10,05 GB, sin cambios).
+- **Decisiones:** D10 a D17.
+- **Problemas o pendientes:**
+  - Falta confirmar la licencia con la cátedra.
+  - No se revisó a mano la precisión de los rubros.
+  - No se hizo el análisis de sensibilidad del puntaje de viralidad.
+  - Falta redactar el informe final.
+- **Próximo paso:** redactar el informe y preparar la presentación del 4/12.
 
 ### 2026-11-04: Primera corrida con datos reales
 

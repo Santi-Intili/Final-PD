@@ -6,7 +6,7 @@ Proyecto Final de Programación Declarativa, Python, Ciclo 2026. Universidad Bla
 
 **Integrantes:** Santiago Intili y Nicolas Rivero.
 
-> **Estado actual:** en desarrollo. Ya funcionan la limpieza, la asignación de rubro, el puntaje y las páginas de inicio y Panorama, con el dataset real. Faltan la detección de idioma, los modelos de IA y las páginas Tendencias, Simulador y Modelos. El avance se registra en [PLAN.md](PLAN.md).
+> **Estado actual:** sistema completo con el dataset real: limpieza, rubro, idioma, puntaje, temas y tendencias por rubro, clasificador de viralidad y panel con cinco vistas. Falta el informe final. El avance se registra en [PLAN.md](PLAN.md) y los resultados medidos, en [ARCHITECTURE.md §7](ARCHITECTURE.md#7-resultados).
 
 ## Qué problema resuelve
 
@@ -31,7 +31,7 @@ publicaciones  ──►  rubro por    ──►   engagement    ──►   tem
 1. **Carga y limpia** los datos, descartando anuncios y publicaciones sin vistas o demasiado recientes.
 2. **Asigna un rubro** a partir de los hashtags: `#receta` corresponde a gastronomía y `#gym`, a fitness.
 3. **Calcula un puntaje** de 0 a 1 según la interacción y el alcance frente a publicaciones comparables.
-4. **Agrupa textos parecidos** con TF-IDF y MiniBatchKMeans, para descubrir temas y medir cuáles crecen.
+4. **Agrupa textos parecidos** con TF-IDF, LSA y MiniBatchKMeans, para descubrir temas y medir cuáles crecen.
 5. **Entrena un clasificador** que aprende qué tenían en común las publicaciones del 10 % superior.
 6. **Muestra todo** en un panel con filtros y gráficos.
 
@@ -39,10 +39,10 @@ publicaciones  ──►  rubro por    ──►   engagement    ──►   tem
 
 | Pantalla | Qué ingresas | Qué obtienes |
 |---|---|---|
-| **Panorama** | Rubro, período e idioma | Vistas, puntaje típico y evolución |
-| **Tendencias** | Rubro y semana | Temas en crecimiento y palabras clave |
-| **Simulador** | Texto, hashtags, duración, rubro y horario | Probabilidad estimada y factores que más influyen |
-| **Modelos** | Modelo a revisar | Qué tan bien predice y sus limitaciones |
+| **Panorama** | Rubro, período e idioma (filtros de la barra lateral) | Indicadores, evolución mensual, mejor día y hora para publicar, hashtags y comparación entre rubros |
+| **Tendencias** | Rubro y semana | Temas emergentes 🔥, sus palabras clave y ejemplos, y cómo evolucionó su participación |
+| **Simulador** | Texto, hashtags, duración, rubro, día y hora; o un ejemplo precargado | Probabilidad estimada, comparación con el rubro, factores que más influyen y qué pasaría con otra hora o duración |
+| **Modelos** | Pestaña a revisar | Qué tan bien predice, cómo se equivoca y sus limitaciones |
 
 La probabilidad del simulador se basa en patrones históricos del dataset. Es una orientación, no una garantía de alcance.
 
@@ -126,7 +126,7 @@ Las variables más importantes son:
 | Falta | Solución |
 |---|---|
 | Rubro | Se deduce de los hashtags con una taxonomía propia |
-| Idioma | Se detecta en una etapa del pipeline |
+| Idioma | Se detecta con una heurística de palabras frecuentes (español, inglés u otro) y se combina con un join |
 | Seguidores | El engagement se mide en relación con las vistas |
 | Métricas a lo largo del tiempo | Se trabaja con una sola captura por video; queda como mejora futura |
 
@@ -165,7 +165,7 @@ resultado.sink_parquet("data/processed/videos.parquet")   # Recién aquí se eje
 | Necesidad | Herramienta |
 |---|---|
 | Procesamiento de datos | Polars (Lazy API) |
-| Temas y tendencias | TF-IDF + MiniBatchKMeans (scikit-learn) |
+| Temas y tendencias | TF-IDF + LSA + MiniBatchKMeans (scikit-learn) |
 | Predicción de viralidad | Regresión logística y Random Forest (scikit-learn) |
 | Interfaz y gráficos | Streamlit y Plotly |
 

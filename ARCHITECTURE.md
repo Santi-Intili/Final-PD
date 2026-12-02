@@ -1,6 +1,6 @@
 # Arquitectura del sistema
 
-Este documento especifica el diseño técnico y sirve como base del informe de cátedra. Los valores marcados como *a medir* se completarán al ejecutar el pipeline. No se anticipan resultados.
+Este documento especifica el diseño técnico y sirve como base del informe de cátedra. Los resultados de la [§7](#7-resultados) provienen de la corrida completa del 2/12/2026. Cuando la implementación se apartó del diseño inicial, se indica con **Cambio respecto del diseño inicial** y su motivo.
 
 ## Correspondencia con el informe de cátedra
 
@@ -44,7 +44,7 @@ flowchart TD
     C --> D["Pipeline de features<br/>score, etiqueta, contenido, historial"]
     D --> E[("data/processed<br/>Parquet")]
     E --> F["Agregados por rubro y período"]
-    E --> G["TF-IDF + MiniBatchKMeans<br/>por rubro"]
+    E --> G["TF-IDF + LSA + MiniBatchKMeans<br/>por rubro"]
     E --> H["Regresión logística y Random Forest<br/>partición temporal"]
     G --> I[("Tópicos y tendencias")]
     H --> J[("Modelo y métricas")]
@@ -233,9 +233,9 @@ def with_engagement_score(lf: pl.LazyFrame, k: float, alpha: float, q: float) ->
 | Pregunta de la cátedra | Respuesta |
 |---|---|
 | **Problema** | Descubrir temas sin etiquetas previas y medir su crecimiento dentro de cada rubro. |
-| **Datos** | Videos con rubro asignado, en español o inglés, con texto suficiente. |
+| **Datos** | Videos con rubro asignado y al menos 3 tokens útiles, en cualquier idioma. |
 | **Variables** | `desc` para los tópicos; `created_at` y `rubro` para las tendencias. |
-| **Algoritmo** | TF-IDF + MiniBatchKMeans, con un modelo por rubro e idioma. |
+| **Algoritmo** | TF-IDF + LSA (TruncatedSVD) + MiniBatchKMeans, con un modelo por rubro. |
 | **Evaluación** | Silhouette Score, estabilidad y revisión cualitativa de los términos. |
 
 ### 5.2 Preprocesamiento de texto
@@ -248,13 +248,23 @@ def with_engagement_score(lf: pl.LazyFrame, k: float, alpha: float, q: float) ->
 
 ### 5.3 Entrenamiento
 
-| Componente | Configuración inicial |
+| Componente | Configuración usada |
 |---|---|
-| `TfidfVectorizer` | `ngram_range=(1, 2)`, `min_df=5`, `max_df=0.5`, `max_features=50_000`, `sublinear_tf=True`, norma L2 |
-| Ajuste del vocabulario | Hasta 1 millón de documentos por rubro e idioma |
-| `MiniBatchKMeans` | `batch_size=4096`, `n_init=5`, `random_state` fijo |
-| Selección de $k$ | Grilla $\{8, 12, 16, 24, 32\}$ |
-| Asignación | `predict` sobre todos los documentos, por lotes |
+| `TfidfVectorizer` | Unigramas, `min_df=5`, `max_df=0.5`, `max_features=30_000`, `sublinear_tf=True`, norma L2 |
+| LSA | `TruncatedSVD(100)` seguido de `Normalizer` (norma L2) |
+| Ajuste | Muestra de hasta 100.000 textos únicos por rubro, con `seed` |
+| `MiniBatchKMeans` | `batch_size=4096`, `n_init=3`, `random_state` fijo |
+| Selección de $k$ | Grilla $\{6, 8, 12, 16\}$, por Silhouette coseno sobre 10.000 documentos |
+| Asignación | `predict` sobre todos los documentos del rubro, en lotes de 100.000 |
+| Etiqueta | Los 3 términos de mayor peso del centroide (reconstruido con `inverse_transform`) |
+
+**Cambio respecto del diseño inicial:**
+
+- **Un modelo por rubro, no por rubro e idioma.** El español es el 6 % de los videos con rubro (88.068); dividirlo dejaba rubros con muy pocos documentos. Como los temas se apoyan sobre todo en hashtags, que suelen estar en inglés, los idiomas comparten clústeres.
+- **LSA antes de k-means.** Sobre TF-IDF disperso, MiniBatchKMeans colapsaba en un clúster gigante y la estabilidad entre semillas era casi nula (ARI cercano a 0 en varios rubros). Con 100 componentes de LSA, los clústeres se reparten y el ARI sube a 0,14–0,34.
+- **Unigramas.** Al quitar los hashtags semilla y las stopwords, los bigramas resultaban combinaciones sin sentido de palabras no contiguas.
+- **Grilla de $k$ más chica y muestras menores.** Cada rubro se ajusta en segundos y la etapa completa tarda unos 3 minutos, dentro del límite de 15 minutos por etapa.
+- **"Temas variados".** Los clústeres cuyo centroide tiene norma baja (menos de la mitad de la mediana) no tienen términos dominantes: se marcan con `variado` y no se informan como emergentes.
 
 **Por qué este algoritmo:**
 
@@ -273,7 +283,7 @@ $$
 s(i) = \frac{b(i) - a(i)}{\max\{a(i), b(i)\}}
 $$
 
-donde $a(i)$ es la distancia media a los puntos de su propio clúster y $b(i)$, la del clúster ajeno más cercano. Se calcula sobre una muestra estratificada de 20.000 documentos, porque su costo crece cuadráticamente.
+donde $a(i)$ es la distancia media a los puntos de su propio clúster y $b(i)$, la del clúster ajeno más cercano. Se calcula sobre una muestra de 10.000 documentos, porque su costo crece cuadráticamente.
 
 En texto disperso, los valores de Silhouette suelen ser bajos, por lo que esta métrica no decide por sí sola. Para elegir $k$ se complementa con:
 
@@ -315,18 +325,26 @@ Un tópico es **emergente** cuando $Z_{c,t} \ge 2$ y $n_{c,t} \ge 30$. La partic
 | Calidad sin definición documentada | `vq_score` | **No**, hasta confirmar que está disponible antes de publicar |
 
 ```python
-def with_creator_history(lf: pl.LazyFrame, window: int = 20) -> pl.LazyFrame:
+def with_creator_history(lf: pl.LazyFrame, window: int = 20, min_samples: int = 3) -> pl.LazyFrame:
+    by_creator = {"partition_by": "user_id", "order_by": "created_at"}
     return lf.with_columns(
-        pl.col(c)
-        .shift(1)
-        .rolling_mean(window_size=window, min_samples=3)
-        .over("user_id", order_by="created_at")
-        .alias(f"hist_{c}")
-        for c in ("log_views", "er")
+        *(
+            pl.col(name)
+            .shift(1)
+            .rolling_mean(window_size=window, min_samples=min_samples)
+            .over(**by_creator)
+            .alias(f"hist_{name}")
+            for name in ("log_views", "er")
+        ),
+        (pl.int_range(pl.len()).over(**by_creator)).cast(pl.Int32).alias("hist_videos"),
     )
 ```
 
-`shift(1)` impide que un video use sus propias métricas. Los creadores sin historial reciben una imputación y una variable indicadora.
+`shift(1)` impide que un video use sus propias métricas. Los creadores sin historial reciben una imputación por mediana y una variable indicadora (`SimpleImputer(add_indicator=True)`).
+
+**Control automático.** `src/features/content.py` define la lista `FORBIDDEN` (métricas del video, `er`, `vs`, `eng`, `log_views`, `mu`, `stats_time`, `measured_at`, `age_days`, `vq_score` y la etiqueta). `assert_no_leakage` se ejecuta antes de cada `fit`, y una prueba verifica que el modelo entrenado no recibe ninguna de esas columnas (`feature_names_in_`).
+
+**Variables de calendario.** Hora y día de la semana entran como categorías (one-hot), no como seno y coseno: la regresión logística puede asignar un peso propio a cada franja, y el simulador puede recorrer las 24 horas con el mismo preprocesamiento.
 
 **Fuga residual conocida.** Las métricas de los videos previos se capturaron en 2025, no en la fecha de publicación del video objetivo, y esto puede incluir interacciones posteriores. Además, `er` se suaviza con una media calculada sobre todo el rubro. Se medirá el efecto entrenando el modelo con y sin estas variables, y se reportarán ambos resultados. La versión sin historial es la referencia estricta de un video antes de su publicación.
 
@@ -342,11 +360,21 @@ Los cortes se fijan por fecha de publicación. El vectorizador y demás preproce
 
 ### 6.4 Modelos
 
-| Modelo | Preparación | Configuración inicial | Motivo |
+| Modelo | Preparación | Configuración usada | Motivo |
 |---|---|---|---|
-| **Azar y prevalencia** | Ninguna | `DummyClassifier` | Piso mínimo de comparación |
-| **Regresión logística** | TF-IDF disperso + variables escaladas | `solver="saga"`, `class_weight="balanced"`, búsqueda de `C` | Línea base escalable; coeficientes interpretables |
-| **Random Forest** | TruncatedSVD de 200 componentes + variables | `n_estimators=300`, `min_samples_leaf=20`, `class_weight="balanced_subsample"`, muestra de hasta 2 millones de filas | Captura relaciones no lineales e interacciones entre variables |
+| **Azar y prevalencia** | Ninguna | `DummyClassifier(strategy="prior")` | Piso mínimo de comparación |
+| **Regresión logística** | TF-IDF de unigramas y bigramas (50.000 términos) + variables escaladas + one-hot | `lbfgs`, `class_weight="balanced"`, `C` ∈ {0,2; 1,0} elegido por PR-AUC en validación | Línea base escalable; coeficientes interpretables |
+| **Random Forest** | El mismo TF-IDF reducido con TruncatedSVD de 100 componentes + variables | `n_estimators=150`, `min_samples_leaf=50`, `max_features="sqrt"`, `class_weight="balanced_subsample"` | Captura relaciones no lineales e interacciones entre variables |
+
+Todo el preprocesamiento vive dentro de un `sklearn.Pipeline` con `ColumnTransformer`, serializado con `joblib`. El simulador carga ese mismo objeto, de modo que una publicación nueva pasa exactamente por las mismas transformaciones que el entrenamiento.
+
+**Muestras.** La regresión logística se entrena con 400.000 videos del período de entrenamiento y Random Forest con 150.000, ambos estratificados por rubro y etiqueta con `seed` (`config/pipeline.yaml`). El muestreo ordena por el hash del `id` con la semilla, de forma declarativa y reproducible.
+
+**Cambio respecto del diseño inicial:** Random Forest se entrena solo sin historial; la variante con historial se evalúa con regresión logística, que es la que se elige. Se redujeron árboles, componentes y filas para que la etapa `train` tarde unos 6 minutos con 16 GB de RAM.
+
+**Calibración.** Con `class_weight="balanced"`, las probabilidades quedan infladas. El modelo elegido se calibra con `CalibratedClassifierCV(FrozenEstimator(modelo), method="sigmoid")` sobre validación, para que el porcentaje que muestra el simulador sea interpretable. La calibración es monótona: no cambia ROC-AUC ni PR-AUC.
+
+**Modelo final sin historial.** Aunque la variante con historial del creador mide mejor, el modelo final no lo usa: el simulador no conoce la cuenta de quien lo usa, y el historial arrastra la fuga residual descrita en la [§6.2](#62-variables-de-entrada). Ambas variantes se reportan.
 
 Random Forest usa SVD porque sus árboles rinden mal y consumen mucha memoria sobre decenas de miles de columnas dispersas. Se seleccionará Random Forest solo si su PR-AUC en validación supera a la regresión logística de forma suficiente para justificar su mayor costo; de lo contrario, se conservará el modelo más simple.
 
@@ -366,21 +394,78 @@ El umbral se elige maximizando F1 en validación y se aplica sin cambios en prue
 
 ### 6.6 Explicabilidad
 
-Se reportan los coeficientes de la regresión logística y la importancia por permutación del Random Forest. Estas medidas describen asociaciones del modelo, no efectos causales: un término asociado a videos virales no vuelve viral a un video por el solo hecho de usarlo.
+Se reportan los coeficientes de la regresión logística y la importancia por permutación del Random Forest, medida como la caída de PR-AUC al barajar cada variable sobre 10.000 videos de validación. La permutación se implementó con `shuffle` de Polars porque `permutation_importance` de scikit-learn fallaba con el `OneHotEncoder` y pandas 3. Estas medidas describen asociaciones del modelo, no efectos causales: un término asociado a videos virales no vuelve viral a un video por el solo hecho de usarlo.
 
 ## 7. Resultados
 
-Esta sección se completa desde `artifacts/metrics/` tras la corrida final.
+Números de la corrida del 2 de diciembre de 2026 (`features`, `topics`, `train` y `evaluate`), leídos de `artifacts/metrics/`, `artifacts/trends/metrics_topics.json` y `artifacts/models/`. `ingest` no se repitió porque sus entradas no cambiaron.
 
 | Resultado | Valor |
 |---|---|
 | Registros y tamaño procesados | 10.000.000 registros y 9,78 GB; 6.292.618 tras la limpieza |
 | Cobertura de rubros | 23,01 % (1.447.906 videos), con la primera versión de la taxonomía |
-| Precisión de la taxonomía en la muestra revisada | *a medir* |
-| $k$ y Silhouette por rubro | *a medir* |
-| ROC-AUC, PR-AUC y F1 en prueba, por modelo | *a medir* |
-| Matriz de confusión del modelo elegido | *a medir* |
-| Tiempo y memoria máxima de cada etapa | Primera corrida, sin límites: `ingest` 114 s y `features` 41 s, con un pico de 10,35 GB. Se debe volver a medir con el límite de hilos |
+| Precisión de la taxonomía en la muestra revisada | No medida: la revisión manual de 50 videos por rubro quedó pendiente (limitación) |
+| Textos útiles para temas | 1.417.337; se descartaron 30.569 (2,11 %) con menos de 3 términos |
+| Tendencias | 152 semanas y 225 temas emergentes ($Z \ge 2$) |
+
+### 7.1 Temas por rubro
+
+En todos los rubros, Silhouette creció con $k$ dentro de la grilla {6, 8, 12, 16} y se eligió $k = 16$. Los valores son bajos, como es habitual con textos cortos; por eso la elección también se apoyó en la estabilidad entre semillas (ARI) y en la revisión de los términos. Silhouette se mide con coseno sobre 10.000 documentos.
+
+| Rubro | Docs de ajuste | $k$ | Silhouette | ARI entre semillas | Tema más grande |
+|---|---:|---:|---:|---:|---:|
+| Belleza | 100.000 | 16 | 0,114 | 0,312 | 13,4 % |
+| Deportes | 100.000 | 16 | 0,118 | 0,271 | 21,4 % |
+| Educación | 89.834 | 16 | 0,094 | 0,257 | 21,2 % |
+| Finanzas | 52.849 | 16 | 0,100 | 0,261 | 16,7 % |
+| Fitness | 78.868 | 16 | 0,097 | 0,267 | 15,7 % |
+| Gastronomía | 100.000 | 16 | 0,107 | 0,224 | 16,4 % |
+| Humor | 100.000 | 16 | 0,125 | 0,303 | 23,1 % |
+| Moda | 100.000 | 16 | 0,105 | 0,343 | 20,6 % |
+| Música | 100.000 | 16 | 0,117 | 0,245 | 15,6 % |
+| Tecnología | 25.275 | 16 | 0,105 | 0,137 | 17,4 % |
+| Viajes | 100.000 | 16 | 0,116 | 0,299 | 21,5 % |
+| Videojuegos | 59.661 | 16 | 0,112 | 0,261 | 16,6 % |
+
+Como validación cualitativa, los emergentes coinciden con eventos conocidos: el Eras Tour en marzo de 2023 ($Z$ = 18,5), iOS 18 en la semana de la WWDC, el iPad en septiembre de 2024 y WrestleMania.
+
+### 7.2 Clasificador de viralidad
+
+Cortes temporales: validación desde el 04/01/2025 y prueba desde el 07/03/2025 hasta el 23/05/2025. El entrenamiento usó una muestra estratificada de 400.012 de 1.013.533 videos (150.012 para Random Forest). En validación se eligió la regresión logística con $C = 0{,}2$ (PR-AUC 0,192 frente a 0,186 con $C = 1$ y 0,157 de Random Forest), se calibró con sigmoide y el umbral que maximiza F1 quedó en 0,131.
+
+Métricas en prueba (217.187 videos, prevalencia 9,89 %), calculadas una sola vez:
+
+| Modelo | ROC-AUC | PR-AUC | F1 |
+|---|---:|---:|---:|
+| Azar (prevalencia) | 0,500 | 0,099 | 0,180 |
+| **Regresión logística calibrada (modelo final)** | **0,660** | **0,173** | **0,247** |
+| Random Forest (sobre LSA) | 0,607 | 0,141 | 0,211 |
+| Regresión logística con historial del creador | 0,725 | 0,264 | 0,309 |
+
+El modelo final casi duplica la PR-AUC del azar (1,75×). Intervalos bootstrap del 95 % (200 remuestreos): ROC-AUC [0,656; 0,664] y PR-AUC [0,168; 0,177]. Con el umbral 0,131 se obtienen una precisión de 0,174, un recall de 0,425 y un Brier de 0,087 (azar: 0,089). La variante con historial es mejor, pero no se usa en el simulador (ver §6.4).
+
+Matriz de confusión del modelo final en prueba:
+
+| | Predicho no viral | Predicho viral |
+|---|---:|---:|
+| **Real no viral** | 152.515 (VN) | 43.198 (FP) |
+| **Real viral** | 12.345 (FN) | 9.129 (VP) |
+
+Desgloses en prueba (PR-AUC): creadores nuevos 0,146 frente a vistos 0,218; inglés 0,182, español 0,137 y otros idiomas 0,150. Por rubro, la PR-AUC va de 0,159 (humor) a 0,191 (finanzas), y la ROC-AUC de 0,634 (fitness) a 0,680 (deportes).
+
+### 7.3 Tiempo y memoria
+
+Con `POLARS_MAX_THREADS` en la mitad de los núcleos y prioridad baja. La memoria es el pico del proceso.
+
+| Etapa | Tiempo | Memoria máxima |
+|---|---:|---:|
+| `ingest` (5/11, no se repitió) | 527,9 s | 10,05 GB |
+| `features` | 28,9 s | 4,79 GB |
+| `topics` | 170,3 s | 2,93 GB |
+| `train` | 330,1 s | 4,55 GB |
+| `evaluate` | 77,7 s | 2,64 GB |
+
+Todas las etapas quedan por debajo de los 15 minutos y de los 16 GB de la máquina.
 
 ## 8. Interfaz gráfica
 
@@ -388,12 +473,19 @@ Esta sección se completa desde `artifacts/metrics/` tras la corrida final.
 
 | Página | Contenido | Interacción |
 |---|---|---|
-| **Panorama** | Videos, vistas, score mediano y evolución por rubro | Filtros de rubro, período e idioma |
-| **Tendencias** | Tópicos emergentes, términos principales y series de participación | Selección de rubro y semana |
-| **Simulador** | Probabilidad estimada y factores que más influyen | Formulario con descripción, hashtags, duración, rubro y horario |
-| **Modelos** | Métricas, curvas, matriz de confusión, y limitaciones | Comparación entre modelos |
+| **Inicio** | Qué hace el panel, cifras del dataset y accesos a cada vista | Navegación |
+| **Panorama** | KPIs con variación frente al promedio, evolución mensual, mapa de calor día × hora (hora argentina), hashtags y comparación entre rubros | Filtros globales; métrica de la evolución y de la comparación |
+| **Tendencias** | Ranking de temas emergentes, tarjetas con términos y ejemplos reales, series de participación y explicación de "emergente" | Rubro, semana (con atajos a semanas con emergentes) y temas a comparar |
+| **Simulador** | Medidor de probabilidad, semáforo frente a la base del rubro, factores que suman y restan, curvas "¿Y si…?" de hora y duración, y recomendaciones | Formulario, ejemplos precargados (también por `?ejemplo=receta`, `rutina` o `iphone`) y hashtags populares del rubro |
+| **Modelos** | KPIs del modelo final, curvas ROC y PR, matriz de confusión explicada, calibración, comparación, métricas por rubro, idioma y creador, variables influyentes, métricas de los temas y limitaciones | Pestañas |
 
-La UI consulta tablas ya agregadas mediante `scan_parquet`, con filtros aplicados antes del `collect`, de modo que no carga el dataset completo en memoria. El simulador deja claro que muestra una estimación basada en asociaciones históricas.
+**Organización.** `app.py` define la navegación con `st.navigation`/`st.Page` y dibuja los filtros globales (rubro, período e idioma) en la barra lateral. Los filtros se guardan en `st.session_state`, se conservan al cambiar de página y tienen un botón "Restablecer filtros". El tema vive en `.streamlit/config.toml` y `style.py`; todos los gráficos usan una sola plantilla de Plotly (`charts.py`), con separadores argentinos y una paleta validada para daltonismo.
+
+**Rendimiento.** La UI nunca lee `videos.parquet`: solo las tablas agregadas de `data/processed` y los artefactos. Las lecturas usan `st.cache_data` con la ruta como clave y el modelo, `st.cache_resource`. Cada interacción del simulador hace una sola predicción en lote (unas 80 variantes del mismo video), de modo que las vistas responden en menos de 1–2 s una vez cargado el modelo.
+
+**Estados vacíos.** Si falta una tabla o un artefacto, la vista explica qué falta y muestra el comando exacto que lo genera, en lugar de un error.
+
+El simulador deja claro que muestra una estimación basada en asociaciones históricas.
 
 ## 9. Pruebas y reproducibilidad
 
@@ -401,6 +493,9 @@ La UI consulta tablas ya agregadas mediante `scan_parquet`, con filtros aplicado
 - **No fuga:** cambiar las métricas de un video no altera su propio historial; la partición respeta el orden temporal; las columnas prohibidas no llegan al modelo.
 - **Taxonomía:** el desempate es determinista y los videos sin coincidencias quedan como `null`.
 - **Pureza:** las funciones no alteran su entrada.
+- **Idioma y texto:** marcadores de español e inglés, empates, limpieza de URLs, menciones, hashtags genéricos y semillas, y descarte de textos con menos de 3 tokens.
+- **Tendencias:** participación semanal con semanas sin videos y puntaje $Z$ calculado solo con semanas previas.
+- **Interfaz:** pruebas de humo con `AppTest` para cada vista, sobre una instalación sintética que se genera ejecutando las etapas reales del pipeline (`features`, `topics`, `train`, `evaluate`) con parámetros chicos; también se prueban los estados vacíos, los filtros, el formato argentino y la lógica del simulador.
 - **Reproducibilidad:** semillas y parámetros en `config/pipeline.yaml`, versiones fijadas en `uv.lock`, y metadatos de la corrida guardados junto a cada modelo.
 
 ## 10. Mejoras futuras
