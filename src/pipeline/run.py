@@ -36,6 +36,7 @@ from src.features.aggregates import (
 from src.features.engagement import with_engagement_score
 from src.features.text import seed_table, topic_documents
 from src.features.trends import topic_trends
+from src.models import training
 from src.models.registry import save_model, timestamp, write_json
 from src.models.topics import fit_rubro, topic_table
 
@@ -265,19 +266,34 @@ def topics(config: Config) -> None:
     )
 
 
-def not_implemented(name: str) -> Callable[[Config], None]:
-    def stage(_: Config) -> None:
-        print(f"La etapa {name} todavía no está implementada.")
+def train(config: Config) -> None:
+    """Entrena, compara y elige el clasificador de viralidad (ARCHITECTURE.md §6)."""
+    training.train(
+        pl.scan_parquet(_videos_path(config)),
+        config.artifacts / "models",
+        config.params["virality"],
+        config.params["seed"],
+        config.params["n_jobs"],
+    )
 
-    return stage
+
+def evaluate(config: Config) -> None:
+    """Evalúa todos los modelos en la partición de prueba, una sola vez."""
+    training.evaluate(
+        pl.scan_parquet(_videos_path(config)),
+        config.artifacts / "models",
+        config.params["virality"],
+        config.params["seed"],
+        config.params["n_jobs"],
+    )
 
 
 STAGES: dict[str, Callable[[Config], None]] = {
     "ingest": ingest,
     "features": features,
     "topics": topics,
-    "train": not_implemented("train"),
-    "evaluate": not_implemented("evaluate"),
+    "train": train,
+    "evaluate": evaluate,
 }
 
 

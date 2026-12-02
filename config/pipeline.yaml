@@ -44,3 +44,16 @@ trends:
   z_threshold: 2.0
   min_videos: 30
   min_rubro_week: 100        # Semanas con menos videos del rubro no se analizan
+
+# Clasificador de viralidad (ARCHITECTURE.md §6). Las muestras se toman con `seed`.
+virality:
+  split: {train: 0.70, validation: 0.15}       # Partición temporal por created_at
+  train_sample: 400000        # Muestra del entrenamiento, estratificada por rubro y etiqueta
+  forest_sample: 150000       # Submuestra (de la anterior, misma estratificación) para Random Forest
+  text: {max_features: 50000, min_df: 5, max_df: 0.5, ngram_max: 2}
+  logreg: {C_grid: [0.2, 1.0], max_iter: 2000}   # C se elige por PR-AUC en validación
+  forest: {svd_components: 100, n_estimators: 150, min_samples_leaf: 50}
+  forest_margin: 0.005        # PR-AUC extra que debe sumar RF frente a LR para elegirlo
+  history: {window: 20, min_samples: 3}
+  bootstrap: 200              # Remuestreos para los intervalos de confianza
+  permutation_sample: 10000   # Filas de validación para la importancia por permutación
