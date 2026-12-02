@@ -1,67 +1,46 @@
-"""Entrada del panel: resumen general y comparación entre rubros."""
+"""Entrada del panel: navegación, estilo y filtros globales de la barra lateral.
 
-import polars as pl
+Uso: uv run streamlit run src/ui/app.py
+"""
+
+import sys
+from pathlib import Path
+
+# Streamlit ejecuta este archivo como script: se agrega la raíz para poder importar `src`.
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import streamlit as st
 
-from src.ui import charts
-from src.ui.state import load_report, load_table, require_tables
-from src.ui.style import apply_card_style
+from src.ui.state import sidebar_filters
+from src.ui.style import apply_style
 
-st.set_page_config(page_title="Tendencias por rubro", layout="wide")
-apply_card_style()
-st.title("Detector de tendencias por rubro")
+# No se llama "pages": Streamlit autodescubriría esa carpeta y competiría con st.navigation.
+PAGES = Path(__file__).parent / "vistas"
 
-require_tables()
-
-profile = load_report("perfil_dataset")
-coverage = load_report("cobertura_rubros")
-rubros = load_table("agg_rubro")
-
-raw, clean, classified, creators = st.columns(4)
-raw.metric("Videos en el dataset", f"{profile['registros']:,}".replace(",", "."))
-clean.metric("Tras la limpieza", f"{coverage['videos_limpios']:,}".replace(",", "."))
-classified.metric(
-    "Con rubro asignado",
-    f"{coverage['videos_con_rubro']:,}".replace(",", "."),
-    f"{coverage['cobertura']:.0%} de los videos limpios",
-    delta_color="off",
+st.set_page_config(
+    page_title="Detector de tendencias por rubro",
+    page_icon="📈",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
-creators.metric("Creadores analizados", f"{coverage['creadores_con_rubro']:,}".replace(",", "."))
+apply_style()
 
-DEFAULT_METRIC = "Interacciones"
-METRICS = {
-    "Cantidad de videos": ("videos", ",.0f", "Cantidad de videos"),
-    "Vistas por video (mediana)": ("vistas_mediana", ",.0f", "Vistas por video (mediana)"),
-    DEFAULT_METRIC: ("er_mediana", ".1%", "Interacciones por vista (mediana)"),
-}
+pages = [
+    st.Page(PAGES / "inicio.py", title="Inicio", icon=":material/home:", default=True),
+    st.Page(PAGES / "panorama.py", title="Panorama", icon=":material/insights:"),
+    st.Page(PAGES / "tendencias.py", title="Tendencias", icon=":material/local_fire_department:"),
+    st.Page(PAGES / "simulador.py", title="Simulador", icon=":material/science:"),
+    st.Page(PAGES / "modelos.py", title="Modelos", icon=":material/model_training:"),
+]
+navigation = st.navigation(pages, position="sidebar")
 
-st.subheader("Comparación entre rubros")
-choice = st.segmented_control("Comparar por", list(METRICS), default=DEFAULT_METRIC)
-value, number_format, axis_title = METRICS[choice or DEFAULT_METRIC]
-
-st.plotly_chart(
-    charts.ranked_bars(rubros, "rubro_label", value, axis_title, number_format),
-    width="stretch",
+st.sidebar.markdown("**📈 Tendencias por rubro**")
+sidebar_filters()
+st.sidebar.caption(
+    "Datos: TikTok-10M (Hugging Face). Las tendencias describen este conjunto de datos, no a "
+    "toda la plataforma."
 )
 
-best = rubros.sort("er_mediana", descending=True).row(0, named=True)
-st.info(
-    f"**{best['rubro_label']}** lidera en interacciones: la mitad de sus videos supera "
-    f"{best['er_mediana'] * 100:.1f} % de interacción ponderada por vista.".replace(".", ",", 1)
-)
-
-with st.expander("Ver la tabla"):
-    st.dataframe(
-        rubros.select(
-            pl.col("rubro_label").alias("Rubro"),
-            pl.col("videos").alias("Videos"),
-            pl.col("creadores").alias("Creadores"),
-            pl.col("vistas_mediana").alias("Vistas (mediana)"),
-            (pl.col("er_mediana") * 100).round(2).alias("Retención (%)"),
-            pl.col("duracion_mediana").alias("Duración video (s)"),
-        ),
-        hide_index=True,
-        width="stretch",
-    )
-
-st.caption("Fuente: The-data-company/TikTok-10M")
+navigation.run()

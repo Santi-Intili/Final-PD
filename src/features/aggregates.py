@@ -66,14 +66,18 @@ def rubro_summary(lf: pl.LazyFrame) -> pl.LazyFrame:
     return grouping_sets(lf, _indicators()).sort("videos", descending=True)
 
 
-def top_hashtags(lf: pl.LazyFrame, generic: list[str], n: int = 25) -> pl.LazyFrame:
-    """Hashtags más frecuentes de cada rubro e idioma, sin los genéricos."""
+def top_hashtags(
+    lf: pl.LazyFrame, generic: list[str], n: int = 25, generic_pattern: str | None = None
+) -> pl.LazyFrame:
+    """Hashtags más frecuentes de cada rubro e idioma, sin los genéricos ni sus variantes."""
     tags = (
         lf.select("rubro", "idioma", "er", "hashtags")
         .explode("hashtags")
         .rename({"hashtags": "hashtag"})
         .filter(pl.col("hashtag").is_not_null() & ~pl.col("hashtag").is_in(generic))
     )
+    if generic_pattern:
+        tags = tags.filter(~pl.col("hashtag").str.contains(generic_pattern))
     aggs = [pl.len().alias("videos"), pl.col("er").median().alias("er_mediana")]
     return (
         grouping_sets(tags, aggs, by=["hashtag"])

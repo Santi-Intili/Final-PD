@@ -1,9 +1,29 @@
+# Tema del panel. Paleta categórica validada para daltonismo (ver src/ui/charts.py).
 [theme]
 base = "light"
-primaryColor = "#2a78d6"
-backgroundColor = "#fcfcfb"
+primaryColor = "#257de0"
+backgroundColor = "#fafaf8"
 secondaryBackgroundColor = "#f1f0ec"
-textColor = "#0b0b0b"
+textColor = "#191919"
+linkColor = "#1b64be"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+baseFontSize = 15
+baseRadius = "0.75rem"
+borderColor = "#e4e2dc"
+showWidgetBorder = true
+metricValueFontWeight = 650
+chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+chartSequentialColors = ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0", "#2370cd", "#1b64be"]
+greenColor = "#0aac23"
+orangeColor = "#f18a59"
+redColor = "#dc3c3d"
+
+[theme.sidebar]
+backgroundColor = "#f3f2ee"
+
+[client]
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false

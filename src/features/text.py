@@ -17,7 +17,7 @@ WORD_PATTERN = r"\p{L}{2,}"
 GENERIC_PATTERN = r"fyp|foryou|viral|xyz|trending|parati|capcut|creatorsearch|^fy$|^duet|^stitch"
 
 # Palabras vacías: no describen un tema. Inglés y español, más relleno típico de TikTok.
-STOPWORDS_EN = (
+STOPWORDS_EN = (  # noqa: SIM905 - una lista literal de 200 palabras sería ilegible
     "a about above after again against all am an and any are as at be because been before being "
     "below between both but by can could did do does doing down during each few for from further "
     "had has have having he her here hers herself him himself his how i if in into is it its "
@@ -31,7 +31,7 @@ STOPWORDS_EN = (
     "theyre weve youve hes shes whats ill youll id wouldnt couldnt shouldnt arent werent "
     "hasnt havent aint ya yall cuz bc tho pls plz part follow link bio comment comments"
 ).split()
-STOPWORDS_ES = (
+STOPWORDS_ES = (  # noqa: SIM905
     "de la que el en y a los se del las un por con no una su para es al lo como mas más pero sus "
     "le ya o este si sí porque esta entre cuando muy sin sobre también me hasta hay donde quien "
     "desde todo nos durante todos uno les ni contra otros ese eso ante ellos e esto mí antes "

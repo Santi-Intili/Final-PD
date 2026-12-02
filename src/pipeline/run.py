@@ -18,7 +18,7 @@ import psutil
 # Se fija antes de importar Polars: reserva la mitad de los núcleos para el resto de la máquina.
 os.environ.setdefault("POLARS_MAX_THREADS", str(max(1, (os.cpu_count() or 2) // 2)))
 
-import polars as pl  # noqa: E402
+import polars as pl
 
 from src.config import REPO_ROOT, Config, load_config
 from src.data.clean import clean
@@ -34,7 +34,7 @@ from src.features.aggregates import (
     top_hashtags,
 )
 from src.features.engagement import with_engagement_score
-from src.features.text import seed_table, topic_documents
+from src.features.text import GENERIC_PATTERN, seed_table, topic_documents
 from src.features.trends import topic_trends
 from src.models import training
 from src.models.registry import save_model, timestamp, write_json
@@ -155,7 +155,9 @@ def features(config: Config) -> None:
     tables = {
         "agg_rubro_mes": rubro_month(videos),
         "agg_rubro": rubro_summary(videos),
-        "agg_hashtags": top_hashtags(videos, config.params["generic_hashtags"]),
+        "agg_hashtags": top_hashtags(
+            videos, config.params["generic_hashtags"], generic_pattern=GENERIC_PATTERN
+        ),
         "agg_horarios": posting_hours(videos),
     }
     for name, plan in tables.items():

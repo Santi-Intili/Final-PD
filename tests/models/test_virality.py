@@ -168,7 +168,7 @@ def test_creator_history_ignores_the_video_own_metrics():
     changed = rows.with_columns(
         pl.when(pl.col("id") == target_id).then(99.0).otherwise(pl.col("log_views")).alias("log_views")
     ).pipe(with_creator_history, window=20, min_samples=1).collect()
-    own = lambda frame: frame.filter(pl.col("id") == target_id)["hist_log_views"].item()  # noqa: E731
+    own = lambda frame: frame.filter(pl.col("id") == target_id)["hist_log_views"].item()
     assert own(base) == own(changed)
     # El video siguiente sí ve el cambio: el historial usa solo videos anteriores.
     next_id = base["id"][4]
