@@ -34,6 +34,10 @@ from src.features.aggregates import (
     top_hashtags,
 )
 from src.features.engagement import with_engagement_score
+from src.features.text import seed_table, topic_documents
+from src.features.trends import topic_trends
+from src.models.registry import save_model, timestamp, write_json
+from src.models.topics import fit_rubro, topic_table
 
 REPORTS = REPO_ROOT / "reports"
 
@@ -132,7 +136,7 @@ def features(config: Config) -> None:
     config.processed.mkdir(parents=True, exist_ok=True)
     language(config)
 
-    videos_path = config.processed / "videos.parquet"
+    videos_path = _videos_path(config)
     (
         pl.scan_parquet(_rubro_path(config))
         .pipe(join_language, pl.scan_parquet(_language_path(config)))  # Combinación de datasets
@@ -177,6 +181,90 @@ def features(config: Config) -> None:
     )
 
 
+def _videos_path(config: Config) -> Path:
+    return config.processed / "videos.parquet"
+
+
+def _topics_path(config: Config) -> Path:
+    return config.processed / "temas.parquet"
+
+
+def topics(config: Config) -> None:
+    """Ajusta un modelo de tópicos por rubro, asigna un tema a cada video y mide tendencias."""
+    params, trend_params = config.params["topics"], config.params["trends"]
+    seed = config.params["seed"]
+    trends_dir = config.artifacts / "trends"
+    seeds = seed_table(load_taxonomy(config.rubros_path))
+    videos = pl.scan_parquet(_videos_path(config))
+    documents = videos.pipe(
+        topic_documents, config.params["generic_hashtags"], seeds, params["min_tokens"]
+    )
+    per_rubro = dict(videos.group_by("rubro").agg(pl.len()).collect().iter_rows())
+
+    tables, assignments, report = [], [], {}
+    for rubro in sorted(per_rubro):
+        # El orden de un collect no está garantizado: se ordena para que la muestra sea reproducible.
+        docs = documents.filter(pl.col("rubro") == rubro).collect().sort("id")
+        unique_texts = docs.unique("texto", keep="first", maintain_order=True)["texto"]
+        fit_texts = unique_texts.sample(
+            min(unique_texts.len(), params["fit_sample"]), seed=seed
+        ).to_list()
+        model = fit_rubro(rubro, fit_texts, params, seed)
+        docs = docs.with_columns(
+            pl.Series("topic", model.predict(docs["texto"].to_list(), params["assign_batch"]))
+            .cast(pl.Int32)
+        )
+        tables.append(topic_table(model, docs, params))
+        assignments.append(docs.select("id", "rubro", "topic"))
+        save_model(model, config.artifacts / "models" / "topics" / f"{rubro}.joblib")
+        report[rubro] = {
+            **model.report,
+            "docs_rubro": per_rubro[rubro],
+            "docs_utiles": docs.height,
+            "descartados": per_rubro[rubro] - docs.height,
+            "proporcion_descartada": round(1 - docs.height / per_rubro[rubro], 4),
+            "temas_variados": int(tables[-1]["variado"].sum()),
+        }
+        print(f"  {rubro}: k={model.k} {model.report}", file=sys.stderr)
+
+    pl.concat(assignments).write_parquet(_topics_path(config))
+    topic_info = pl.concat(tables)
+    topic_info.write_parquet(trends_dir / "topicos.parquet", mkdir=True)
+
+    # Combinación: las asignaciones se unen con la fecha de cada video mediante un join.
+    weekly = topic_trends(
+        pl.scan_parquet(_topics_path(config)).join(
+            videos.select("id", "created_at"), on="id", how="inner"
+        ),
+        window=trend_params["window_weeks"],
+        min_weeks=trend_params["min_window_weeks"],
+        eps=trend_params["epsilon"],
+        z_min=trend_params["z_threshold"],
+        n_min=trend_params["min_videos"],
+        min_rubro_videos=trend_params["min_rubro_week"],
+    ).collect()
+    weekly.write_parquet(trends_dir / "tendencias_semanales.parquet")
+
+    total = sum(per_rubro.values())
+    useful = sum(item["docs_utiles"] for item in report.values())
+    write_json(
+        trends_dir / "metrics_topics.json",
+        {
+            "fecha": timestamp(),
+            "semilla": seed,
+            "parametros": params,
+            "tendencias": trend_params,
+            "docs_totales": total,
+            "docs_utiles": useful,
+            "descartados": total - useful,
+            "proporcion_descartada": round(1 - useful / total, 4),
+            "semanas": weekly["week"].n_unique(),
+            "emergentes": int(weekly["emergente"].sum()),
+            "rubros": report,
+        },
+    )
+
+
 def not_implemented(name: str) -> Callable[[Config], None]:
     def stage(_: Config) -> None:
         print(f"La etapa {name} todavía no está implementada.")
@@ -187,7 +275,7 @@ def not_implemented(name: str) -> Callable[[Config], None]:
 STAGES: dict[str, Callable[[Config], None]] = {
     "ingest": ingest,
     "features": features,
-    "topics": not_implemented("topics"),
+    "topics": topics,
     "train": not_implemented("train"),
     "evaluate": not_implemented("evaluate"),
 }

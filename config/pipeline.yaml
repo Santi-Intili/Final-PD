@@ -18,3 +18,29 @@ engagement:
 generic_hashtags: [fyp, foryou, foryoupage, fy, fypage, fypシ, viral, trending, parati, xyzbca, xyzabc, tiktok, viralvideo, viralvideos, trend, explore, explorepage, capcut, foryourpage, fypツ, fypage, fypviral, goviral]
 
 seed: 42
+
+# Núcleos para scikit-learn. Igual que Polars, deja la mitad libre para el resto de la máquina.
+n_jobs: 6
+
+# Tópicos por rubro (ARCHITECTURE.md §5). Las muestras se toman con `seed`.
+topics:
+  min_tokens: 3              # Textos con menos tokens útiles se descartan
+  fit_sample: 100000         # Documentos únicos por rubro para ajustar TF-IDF y k-means
+  silhouette_sample: 10000   # Submuestra para Silhouette coseno (costo cuadrático)
+  k_grid: [6, 8, 12, 16]
+  tfidf: {max_features: 30000, min_df: 5, max_df: 0.5}
+  lsa_components: 100       # TruncatedSVD antes de k-means (LSA); estabiliza los clústeres
+  kmeans: {batch_size: 4096, n_init: 3}
+  top_terms: 10
+  label_terms: 3
+  examples: 3
+  assign_batch: 100000
+
+# Tendencias semanales (ARCHITECTURE.md §5.5)
+trends:
+  window_weeks: 8
+  min_window_weeks: 4        # Semanas previas mínimas para calcular Z
+  epsilon: 0.005             # Evita dividir por cero cuando el desvío es nulo
+  z_threshold: 2.0
+  min_videos: 30
+  min_rubro_week: 100        # Semanas con menos videos del rubro no se analizan
