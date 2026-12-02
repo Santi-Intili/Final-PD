@@ -2,7 +2,7 @@ import polars as pl
 import pytest
 
 from src.data.clean import with_dates
-from src.features.aggregates import rubro_month, rubro_summary, top_hashtags
+from src.features.aggregates import grouping_sets, rubro_month, rubro_summary, top_hashtags
 from src.features.engagement import with_engagement_score
 from tests.conftest import video
 
@@ -74,20 +74,47 @@ def test_aggregates_count_and_rank(make_videos):
         video(id=2, user_id=1, play_count=300),
         video(id=3, user_id=2, play_count=500),
     ]
-    scored = score(with_rubro(make_videos, rows)).lazy()
-    summary = rubro_summary(scored).collect().row(0, named=True)
-    assert (summary["videos"], summary["creadores"], summary["vistas"]) == (3, 2, 900)
-    assert rubro_month(scored).collect()["vistas_mediana"].to_list() == [300]
+    scored = score(with_rubro(make_videos, rows)).lazy().with_columns(idioma=pl.lit("es"))
+    summary = rubro_summary(scored).collect()
+    # Cuatro niveles: rubro e idioma, solo rubro, solo idioma y el total; todos iguales aquí.
+    assert set(summary.select("rubro", "idioma").rows()) == {
+        ("fitness", "es"),
+        ("fitness", "todos"),
+        ("todos", "es"),
+        ("todos", "todos"),
+    }
+    total = summary.filter((pl.col("rubro") == "todos") & (pl.col("idioma") == "todos"))
+    assert total.select("videos", "creadores", "vistas").row(0) == (3, 2, 900)
+    assert rubro_month(scored).collect()["vistas_mediana"].to_list() == [300] * 4
+
+
+def test_grouping_sets_compute_totals_apart():
+    lf = pl.LazyFrame(
+        {
+            "rubro": ["humor", "humor", "moda"],
+            "idioma": ["es", "en", "es"],
+            "x": [1.0, 3.0, 10.0],
+        }
+    )
+    result = grouping_sets(lf, [pl.col("x").median().alias("m"), pl.len().alias("n")]).collect()
+    lookup = {(r, i): (m, n) for r, i, m, n in result.iter_rows()}
+    assert lookup[("humor", "todos")] == (2.0, 2)
+    assert lookup[("todos", "es")] == (5.5, 2)
+    assert lookup[("todos", "todos")] == (3.0, 3)
+    assert len(lookup) == 3 + 2 + 2 + 1
 
 
 def test_top_hashtags_drops_generic_and_sorts():
     lf = pl.LazyFrame(
         {
             "rubro": ["humor", "humor", "humor"],
+            "idioma": ["es", "es", "es"],
             "er": [0.1, 0.2, 0.3],
             "hashtags": [["fyp", "gato"], ["gato", "perro"], ["gato"]],
         }
     )
     result = top_hashtags(lf, generic=["fyp"]).collect()
-    assert result["hashtag"].to_list() == ["gato", "perro"]
-    assert result["videos"].to_list() == [3, 1]
+    selected = result.filter((pl.col("rubro") == "humor") & (pl.col("idioma") == "es"))
+    assert selected["hashtag"].to_list() == ["gato", "perro"]
+    assert selected["videos"].to_list() == [3, 1]
+    assert result.filter(pl.col("rubro") == "todos").height == 4

@@ -37,7 +37,10 @@ def load_table(name: str) -> pl.DataFrame:
     frame = pl.read_parquet(load_config().processed / f"{name}.parquet")
     if "rubro" not in frame.columns:
         return frame
-    return frame.with_columns(pl.col("rubro").replace_strict(RUBRO_LABELS).alias("rubro_label"))
+    # Transitorio: estas páginas todavía no filtran por idioma; usan los totales por rubro.
+    return frame.filter((pl.col("idioma") == "todos") & (pl.col("rubro") != "todos")).with_columns(
+        pl.col("rubro").replace_strict(RUBRO_LABELS).alias("rubro_label")
+    )
 
 
 @st.cache_data(show_spinner=False)

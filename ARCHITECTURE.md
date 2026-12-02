@@ -128,7 +128,17 @@ La primera versión de la taxonomía cubre: gastronomía, fitness, belleza, moda
 
 ### 3.6 Detección de idioma
 
-El modelo fastText `lid.176` se ejecuta por lotes en `language.py` y genera una tabla `id → idioma`. Esta etapa queda fuera del plan de Polars por requerir un modelo externo. Su resultado se incorpora con un `join`, de modo que el resto del pipeline sigue siendo declarativo. La primera versión analiza español e inglés.
+`src/data/language.py` detecta el idioma **dentro del plan de Polars**, sin modelos externos ni recorridos fila a fila. Sobre `desc` más los hashtags, en minúsculas, una expresión regular por idioma (`str.count_matches`) cuenta palabras muy frecuentes y propias del español o del inglés: artículos, preposiciones, pronombres y algunas palabras típicas de TikTok, como `parati` o `receta`. Las palabras que existen en ambos idiomas, como `no` o `me`, se excluyen.
+
+| Regla | Resultado |
+|---|---|
+| Más coincidencias en español | `es` |
+| Más coincidencias en inglés | `en` |
+| Ninguna coincidencia o empate | `otro` |
+
+**Combinación de datasets.** La etapa genera una tabla aparte `data/interim/idioma.parquet` (`id → idioma`) para los 6,3 millones de videos limpios, y la combina con la tabla de videos mediante un `join` izquierdo (`join_language`). Este `join`, junto con el de la taxonomía (§3.5) y el de los tópicos (§5), cubre el requisito de combinación de datasets.
+
+**Limitaciones.** Es una heurística: los textos formados solo por hashtags o emojis quedan como `otro`, y el portugués puede confundirse con el español. Se eligió en lugar de fastText porque mantiene todo el pipeline declarativo y es suficiente para filtrar el panel por español e inglés.
 
 ### 3.7 Feature engineering vectorial
 

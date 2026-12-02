@@ -3,5 +3,10 @@
   "videos_con_rubro": 1447906,
   "cobertura": 0.2301,
   "creadores_con_rubro": 662205,
-  "positivos": 0.1003200484009321
+  "positivos": 0.1003200484009321,
+  "idiomas_con_rubro": {
+    "en": 1044689,
+    "otro": 315149,
+    "es": 88068
+  }
 }

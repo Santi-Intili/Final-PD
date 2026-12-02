@@ -23,9 +23,16 @@ import polars as pl  # noqa: E402
 from src.config import REPO_ROOT, Config, load_config
 from src.data.clean import clean
 from src.data.ingest import parquet_files, scan_raw, select_columns
+from src.data.language import join_language, language_table
 from src.data.profiling import nulls_plan, overview_plan, size_on_disk_gb
 from src.data.taxonomy import assign_rubro, load_taxonomy, with_hashtags
-from src.features.aggregates import posting_hours, rubro_month, rubro_summary, top_hashtags
+from src.features.aggregates import (
+    language_summary,
+    posting_hours,
+    rubro_month,
+    rubro_summary,
+    top_hashtags,
+)
 from src.features.engagement import with_engagement_score
 
 REPORTS = REPO_ROOT / "reports"
@@ -100,13 +107,35 @@ def ingest(config: Config) -> None:
     )
 
 
+def _language_path(config: Config) -> Path:
+    return config.interim / "idioma.parquet"
+
+
+def language(config: Config) -> None:
+    """Genera la tabla aparte `id → idioma` para todos los videos limpios."""
+    pl.scan_parquet(_rubro_path(config)).pipe(language_table).sink_parquet(_language_path(config))
+    _write_json(
+        REPORTS / "idiomas.json",
+        {
+            row["idioma"]: {"videos": row["videos"], "proporcion": round(row["proporcion"], 4)}
+            for row in pl.scan_parquet(_language_path(config))
+            .pipe(language_summary)
+            .collect()
+            .iter_rows(named=True)
+        },
+    )
+
+
 def features(config: Config) -> None:
-    """Calcula el puntaje y las tablas agregadas que consume el panel."""
+    """Detecta el idioma, lo combina con los videos y calcula el puntaje y las tablas agregadas."""
     engagement = config.params["engagement"]
     config.processed.mkdir(parents=True, exist_ok=True)
+    language(config)
+
     videos_path = config.processed / "videos.parquet"
     (
         pl.scan_parquet(_rubro_path(config))
+        .pipe(join_language, pl.scan_parquet(_language_path(config)))  # Combinación de datasets
         .pipe(
             with_engagement_score,
             engagement["weights"],
@@ -128,15 +157,22 @@ def features(config: Config) -> None:
         plan.sink_parquet(config.processed / f"{name}.parquet")
 
     total = pl.scan_parquet(_rubro_path(config)).select(pl.len()).collect().item()
-    with_rubro = videos.select(pl.len()).collect().item()
+    summary = videos.select(
+        pl.len().alias("con_rubro"),
+        pl.col("user_id").n_unique().alias("creadores"),
+        pl.col("viral").mean().alias("positivos"),
+    ).collect()
     _write_json(
         REPORTS / "cobertura_rubros.json",
         {
             "videos_limpios": total,
-            "videos_con_rubro": with_rubro,
-            "cobertura": round(with_rubro / total, 4),
-            "creadores_con_rubro": videos.select(pl.col("user_id").n_unique()).collect().item(),
-            "positivos": videos.select(pl.col("viral").mean()).collect().item(),
+            "videos_con_rubro": summary["con_rubro"].item(),
+            "cobertura": round(summary["con_rubro"].item() / total, 4),
+            "creadores_con_rubro": summary["creadores"].item(),
+            "positivos": summary["positivos"].item(),
+            "idiomas_con_rubro": dict(
+                videos.pipe(language_summary).select("idioma", "videos").collect().iter_rows()
+            ),
         },
     )
 
