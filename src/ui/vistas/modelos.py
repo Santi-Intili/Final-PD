@@ -60,7 +60,7 @@ def one_in(rate: float) -> str:
 section(
     "¿Predice mejor que el azar?",
     f"Entrenamos con videos más viejos y probamos con los {format_count(metrics['n'])} más nuevos "
-    f"(desde el {test_from}), como rendir un examen con preguntas que no viste.",
+    f"(desde el {test_from}).",
 )
 columns = st.columns(3)
 kpi(
