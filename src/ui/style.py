@@ -28,6 +28,15 @@ h1, h2, h3 { letter-spacing: -0.015em; }
   padding: 16px 20px; box-shadow: var(--shadow);
 }
 [data-testid="stMetricLabel"] p { color: var(--text-2); font-weight: 500; }
+/* Las tarjetas nunca cortan con "…": el número se achica con el ancho y los textos bajan de línea. */
+[data-testid="stMetricValue"] { font-size: clamp(1.25rem, 2.1vw, 2.25rem); }
+[data-testid="stMetricValue"] > div,
+[data-testid="stMetricLabel"] p,
+[data-testid="stMetricLabel"] div,
+[data-testid="stMetricDelta"] div {
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+  overflow-wrap: anywhere;
+}
 [data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"] .card-marker) {
   background: var(--surface); box-shadow: var(--shadow);
 }
