@@ -1,4 +1,4 @@
-"""Modelos: qué tan bien predice la IA, cómo se evaluó y cuáles son sus límites."""
+"""Modelos: qué tan bien predice la IA, explicado en lenguaje simple, con el detalle técnico aparte."""
 
 from datetime import datetime
 
@@ -19,6 +19,7 @@ from src.ui.style import (
     insight,
     kpi,
     page_header,
+    section,
 )
 
 # La logística sin calibrar ordena igual que el modelo final: se omite para no duplicar la curva.
@@ -27,9 +28,8 @@ HIDDEN_CURVES = ["Azar (prevalencia)", "Regresión logística"]
 filters = state.current_filters()
 page_header(
     "Modelos",
-    "Cómo se evaluó la IA del panel: el **clasificador** que estima el potencial de un video y "
-    "el **agrupamiento** que descubre los temas. Todos los números salen de datos que el "
-    "modelo no vio al entrenar.",
+    "¿Qué tan bien predice el simulador? Lo probamos con videos que el modelo **nunca vio** "
+    "y lo comparamos con elegir al azar.",
     eyebrow="Modelos",
 )
 
@@ -44,57 +44,128 @@ if not state.model_ready():
 metrics = state.model_json("metrics_model")
 metadata = state.model_json("metadata")
 prevalence = metrics["prevalencia"]
-lift = metrics["pr_auc"] / prevalence if prevalence else None
+precision = metrics["precision"]
+recall = metrics["recall"]
+confusion = metrics["confusion"]
+test_from = format_date(datetime.fromisoformat(metrics["periodo_prueba"]["desde"]))
 
-columns = st.columns(4)
+
+def one_in(rate: float) -> str:
+    """0,174 → "1 de cada 6"."""
+    return f"1 de cada {round(1 / rate)}" if rate else "–"
+
+
+# 1. Comparación contra el azar
+
+section(
+    "¿Predice mejor que el azar?",
+    f"Entrenamos con videos más viejos y probamos con los {format_count(metrics['n'])} más nuevos "
+    f"(desde el {test_from}), como rendir un examen con preguntas que no viste.",
+)
+columns = st.columns(3)
 kpi(
     columns[0],
-    "ROC-AUC",
-    format_decimal(metrics["roc_auc"]),
-    f"+{format_decimal(metrics['roc_auc'] - 0.5)} sobre el azar",
-    help="Probabilidad de que un video viral reciba un puntaje mayor que uno no viral. "
-    "0,5 es azar y 1 es perfecto.",
+    "Al azar acierta",
+    format_percent(prevalence, 0),
+    one_in(prevalence),
+    help="Si marcás videos sin criterio, solo acertás la proporción de virales: el 10 %.",
+    delta_color="off",
 )
 kpi(
     columns[1],
-    "PR-AUC",
-    format_decimal(metrics["pr_auc"]),
-    f"{format_ratio(lift)} el azar" if lift else None,
-    help="Precisión promedio al buscar los virales. El azar obtiene la proporción de virales "
-    f"({format_percent(prevalence)}).",
+    "El modelo acierta",
+    format_percent(precision, 0),
+    one_in(precision),
+    help="De los videos que el modelo marca como prometedores, cuántos fueron virales de verdad.",
+    delta_color="off",
 )
 kpi(
     columns[2],
-    "F1",
-    format_decimal(metrics["f1"]),
-    f"+{format_decimal(metrics['f1'] - metrics['azar']['f1'])} sobre el azar",
-    help="Equilibrio entre precisión y exhaustividad con el umbral elegido en validación.",
-)
-kpi(
-    columns[3],
-    "Videos de prueba",
-    format_count(metrics["n"]),
-    f"desde {format_date(datetime.fromisoformat(metrics['periodo_prueba']['desde']))}",
-    help="Videos más recientes, separados por fecha: el modelo nunca los vio.",
+    "Mejora",
+    format_ratio(precision / prevalence if prevalence else None),
+    "que el azar",
+    help="Cuántas veces más acierta el modelo que la elección al azar.",
     delta_color="off",
 )
-interval = metrics.get("intervalos_95", {})
 insight(
-    f"El modelo elegido es una **{metadata['modelo_elegido_nombre'].lower()}** calibrada. "
-    f"Ordena los videos mejor que el azar (ROC-AUC {format_decimal(metrics['roc_auc'])}, "
-    f"IC 95 % {format_decimal(interval.get('roc_auc', [None])[0], 3)}–"
-    f"{format_decimal(interval.get('roc_auc', [None, None])[1], 3)}) y entre los videos que marca como "
-    f"virales acierta el **{format_percent(metrics['precision'], 0)}**, frente al "
-    f"{format_percent(prevalence, 0)} que acertaría eligiendo al azar. Es una ayuda para comparar "
-    "ideas, no un oráculo.",
-    icon="🧠",
+    f"El modelo acierta **{format_ratio(precision / prevalence if prevalence else None)} más que el "
+    "azar**, pero lejos de ser perfecto. Es una ayuda "
+    "para comparar ideas antes de publicar, no un oráculo.",
+    icon="🎯",
 )
 
-tabs = st.tabs(
-    ["Curvas", "Matriz de confusión", "Calibración", "Comparación", "Por rubro", "Variables", "Temas", "Limitaciones"]
+# 2. Matriz de confusión en palabras
+
+section("¿Qué detecta y en qué se equivoca?")
+left, right = st.columns([3, 2])
+left.plotly_chart(charts.confusion_heatmap(confusion), width="stretch", config=charts.CONFIG)
+with right:
+    st.markdown(
+        f"- ✅ **De cada 10 videos virales, detecta {round(recall * 10)}.**\n"
+        f"- ⚠️ **A cambio, se equivoca seguido:** marca como prometedores "
+        f"{format_count(confusion['fp'])} videos que no fueron virales.\n"
+        f"- ❌ Se le escapan {format_count(confusion['fn'])} virales.\n"
+        f"- 👍 Descarta bien {format_count(confusion['vn'])} videos que no iban a ser virales."
+    )
+    st.caption(
+        "Preferimos un modelo que encuentre más virales aunque dé falsas alarmas: para un creador "
+        "es peor descartar una buena idea que probar una que no funciona."
+    )
+
+# 3. Limitaciones
+
+section("Limitaciones")
+st.markdown(
+    "- **Solo ve lo que se sabe antes de publicar:** texto, hashtags, duración, horario y rubro. "
+    "No ve el video, el audio ni cuántos seguidores tiene la cuenta, que pesan mucho en el éxito.\n"
+    "- **Datos sesgados:** TikTok-10M es contenido en tendencia de Estados Unidos; las "
+    "conclusiones describen este dataset, no a toda la plataforma.\n"
+    "- **Asociación, no causa:** que una palabra aparezca en videos virales no vuelve viral a un "
+    "video por usarla.\n"
+    "- **Es una orientación, no una garantía.**"
 )
+
+# 4. Detalle técnico, cerrado por defecto
+
+with st.expander("🔬 Detalle técnico (métricas, curvas y comparación de modelos)"):
+    tabs = st.tabs(["Métricas", "Curvas", "Calibración", "Comparación", "Por rubro", "Variables", "Temas"])
 
 with tabs[0]:
+    lift = metrics["pr_auc"] / prevalence if prevalence else None
+    columns = st.columns(3)
+    kpi(
+        columns[0],
+        "ROC-AUC",
+        format_decimal(metrics["roc_auc"]),
+        f"+{format_decimal(metrics['roc_auc'] - 0.5)} sobre el azar",
+        help="Probabilidad de que un video viral reciba un puntaje mayor que uno no viral. "
+        "0,5 es azar y 1 es perfecto.",
+    )
+    kpi(
+        columns[1],
+        "PR-AUC",
+        format_decimal(metrics["pr_auc"]),
+        f"{format_ratio(lift)} el azar" if lift else None,
+        help="Precisión promedio al buscar los virales. El azar obtiene la proporción de virales "
+        f"({format_percent(prevalence)}).",
+    )
+    kpi(
+        columns[2],
+        "F1",
+        format_decimal(metrics["f1"]),
+        f"+{format_decimal(metrics['f1'] - metrics['azar']['f1'])} sobre el azar",
+        help="Equilibrio entre precisión y exhaustividad con el umbral elegido en validación.",
+    )
+    interval = metrics.get("intervalos_95", {})
+    st.markdown(
+        f"Modelo elegido: **{metadata['modelo_elegido_nombre'].lower()}** calibrada, con umbral "
+        f"de **{format_percent(metrics['umbral'])}**. Intervalo de confianza del 95 % del ROC-AUC: "
+        f"{format_decimal(interval.get('roc_auc', [None])[0], 3)}–"
+        f"{format_decimal(interval.get('roc_auc', [None, None])[1], 3)}. "
+        f"Precisión {format_percent(precision)}, exhaustividad {format_percent(recall)}."
+    )
+
+with tabs[1]:
     left, right = st.columns(2)
     # El modelo final va primero, para que use el primer color de la paleta.
     first = pl.col("modelo").str.contains("final").not_()
@@ -115,24 +186,6 @@ with tabs[0]:
             charts.model_curves(pr, "recall", "precision", "Exhaustividad", "Precisión", ([0, 1], [prevalence, prevalence])),
             width="stretch",
             config=charts.CONFIG,
-        )
-
-with tabs[1]:
-    confusion = metrics["confusion"]
-    left, right = st.columns([3, 2])
-    left.plotly_chart(charts.confusion_heatmap(confusion), width="stretch", config=charts.CONFIG)
-    with right:
-        st.markdown("**Cómo leerla**")
-        st.markdown(
-            f"- **{format_count(confusion['vp'])}** videos virales fueron detectados (verdaderos positivos).\n"
-            f"- **{format_count(confusion['fn'])}** virales pasaron inadvertidos (falsos negativos).\n"
-            f"- **{format_count(confusion['fp'])}** videos marcados como virales no lo fueron (falsos positivos).\n"
-            f"- **{format_count(confusion['vn'])}** no virales se descartaron bien (verdaderos negativos)."
-        )
-        st.markdown(
-            f"Con el umbral de **{format_percent(metrics['umbral'])}**, el modelo encuentra el "
-            f"**{format_percent(metrics['recall'], 0)}** de los virales. A cambio, de cada 10 videos "
-            f"que marca, acierta en unos **{format_decimal(metrics['precision'] * 10, 0)}**."
         )
 
 with tabs[2]:
@@ -253,7 +306,7 @@ with tabs[5]:
 
 with tabs[6]:
     if not state.trends_ready():
-        empty_state("Todavía no se calcularon los temas", "", state.COMMANDS["topics"])
+        st.info(f"Todavía no se calcularon los temas. Ejecutá `{state.COMMANDS['topics']}`.")
     else:
         topic_metrics = state.trend_metrics()
         per_rubro = pl.DataFrame(
@@ -284,22 +337,3 @@ with tabs[6]:
             "Valores de Silhouette cercanos a 0,1 son habituales en textos cortos: por eso la "
             "elección también se revisó leyendo los términos y ejemplos de cada tema."
         )
-
-with tabs[7]:
-    st.markdown(
-        "- **La etiqueta es relativa.** \"Viral\" significa estar en el 10 % superior de su rubro y "
-        "mes según interacción y alcance; siempre hay un 10 % de positivos.\n"
-        "- **Solo información previa a publicar.** El modelo no ve las vistas ni los likes del "
-        "video, por diseño. Por eso su desempeño es modesto: gran parte del éxito depende de la "
-        "imagen, el audio, el momento y la audiencia, que el dataset no describe.\n"
-        "- **Sin seguidores.** El dataset no incluye el tamaño de la cuenta, uno de los factores "
-        "más influyentes.\n"
-        "- **Rubro por hashtags.** Es una etiqueta débil: cubre el 23 % de los videos limpios y "
-        "puede equivocarse (por ejemplo, #ai en videos que no son de tecnología).\n"
-        "- **Idioma por heurística.** Se detecta con palabras frecuentes; los textos solo con "
-        "hashtags o emojis quedan como \"otro\".\n"
-        "- **Dataset sesgado.** TikTok-10M se centra en contenido popular de Estados Unidos; las "
-        "conclusiones describen este conjunto de datos, no a toda la plataforma.\n"
-        "- **Asociación, no causa.** Los factores del simulador indican patrones históricos, no "
-        "efectos garantizados."
-    )
