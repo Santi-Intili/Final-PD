@@ -11,6 +11,10 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# Plotly importa pandas recién al dibujar el primer gráfico. Si en ese momento Streamlit
+# interrumpe la ejecución (un clic rápido, otra pestaña), otro hilo ve pandas a medio cargar
+# y falla con "partially initialized module 'pandas'". Importarlo acá lo deja listo antes.
+import pandas  # noqa: F401
 import streamlit as st
 
 from src.ui.state import sidebar_filters
