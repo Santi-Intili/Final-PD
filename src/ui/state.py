@@ -180,14 +180,35 @@ def available_months() -> list[date]:
     return [m.date() if isinstance(m, datetime) else m for m in months]
 
 
+# Estado propio de las páginas que depende de los filtros; se borra al restablecerlos y cada
+# página lo vuelve a asignar antes de dibujar su widget.
+PAGE_KEYS = ("tend_rubro", "tend_semana")
+
+
+def _defaults(months: list[date]) -> dict[str, Any]:
+    values: dict[str, Any] = {RUBRO_KEY: ALL, LANGUAGE_KEY: ALL}
+    if months:
+        values[PERIOD_KEY] = (months[0], months[-1])
+    return values
+
+
 def reset_filters() -> None:
-    for key in (RUBRO_KEY, LANGUAGE_KEY, PERIOD_KEY):
+    """Asigna los valores por defecto. Borrar las claves no alcanza: el navegador conserva el valor
+    que muestra cada widget y lo vuelve a enviar en la siguiente ejecución."""
+    st.session_state.update(_defaults(available_months()))
+    for key in PAGE_KEYS:
         st.session_state.pop(key, None)
 
 
 def sidebar_filters() -> Filters:
-    """Dibuja los filtros globales. Al cambiar de página conservan su valor."""
+    """Dibuja los filtros globales. Al cambiar de página conservan su valor.
+
+    Los valores iniciales se cargan en `st.session_state` y no como argumentos de los widgets, para
+    que el botón "Restablecer filtros" y las páginas puedan cambiarlos.
+    """
     months = available_months()
+    for key, value in _defaults(months).items():
+        st.session_state.setdefault(key, value)
     sidebar = st.sidebar
     sidebar.markdown("### Filtros")
     rubros = [ALL, *sorted(k for k in RUBRO_LABELS if k != ALL)]
@@ -196,10 +217,10 @@ def sidebar_filters() -> Filters:
         help="Tema del video, deducido de sus hashtags.",
     )
     if months:
-        if PERIOD_KEY in st.session_state:
-            start, end = st.session_state[PERIOD_KEY]
-            if start not in months or end not in months:
-                st.session_state.pop(PERIOD_KEY)
+        start, end = st.session_state[PERIOD_KEY]
+        if start not in months or end not in months:
+            st.session_state[PERIOD_KEY] = (months[0], months[-1])
+        # `value` define que es un rango; el valor efectivo es el de `st.session_state`.
         start, end = sidebar.select_slider(
             "Período de publicación",
             options=months,
@@ -211,7 +232,7 @@ def sidebar_filters() -> Filters:
         start = end = date.today()
     idioma = sidebar.segmented_control(
         "Idioma", list(LANGUAGE_LABELS), format_func=LANGUAGE_LABELS.get, key=LANGUAGE_KEY,
-        default=ALL, help="Detectado a partir de la descripción y los hashtags.",
+        help="Detectado a partir de la descripción y los hashtags.",
     ) or ALL
     sidebar.button(
         "Restablecer filtros", icon=":material/restart_alt:", on_click=reset_filters,

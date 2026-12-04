@@ -58,10 +58,23 @@ weekly = state.trend_table("tendencias_semanales").join(
 ).with_columns(pl.col("emergente") & ~pl.col("variado"))
 
 rubros = sorted(topics["rubro"].unique().to_list())
-default_rubro = filters.rubro if filters.rubro in rubros else ("gastronomia" if "gastronomia" in rubros else rubros[0])
+# El rubro de esta página es el filtro global: si cambia en la barra lateral, cambia aquí, y elegirlo
+# aquí lo cambia en todo el panel. Con "Todos los rubros" se conserva la última elección de la página.
+rubro_key = "tend_rubro"
+if filters.rubro in rubros:
+    st.session_state[rubro_key] = filters.rubro
+elif st.session_state.get(rubro_key) not in rubros:
+    st.session_state[rubro_key] = "gastronomia" if "gastronomia" in rubros else rubros[0]
+
+
+def sync_rubro() -> None:
+    st.session_state[state.RUBRO_KEY] = st.session_state[rubro_key]
+
+
 left, right = st.columns([1, 2])
 rubro = left.selectbox(
-    "Rubro", rubros, index=rubros.index(default_rubro), format_func=state.rubro_label, key="tend_rubro"
+    "Rubro", rubros, format_func=state.rubro_label, key=rubro_key, on_change=sync_rubro,
+    help="Es el mismo filtro de la barra lateral; los temas siempre se calculan dentro de un rubro.",
 )
 label = state.rubro_label(rubro)
 

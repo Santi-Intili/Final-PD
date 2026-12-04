@@ -67,12 +67,54 @@ def test_period_filter_without_weeks_shows_a_friendly_message(full_panel):
 
 
 def test_reset_filters_button(full_panel):
-    at = open_page("inicio", filtro_rubro="moda", filtro_idioma="es")
-    assert at.sidebar.selectbox[0].value == "moda"
+    at = open_page("tendencias", filtro_rubro="fitness", filtro_idioma="es")
+    assert at.sidebar.selectbox[0].value == "fitness"
+    full_period = at.sidebar.select_slider[0].value
+    at.sidebar.select_slider[0].set_value((full_period[1], full_period[1])).run()
     reset = next(b for b in at.sidebar.button if b.label == "Restablecer filtros")
     reset.click().run()
+    assert not at.exception
     assert at.sidebar.selectbox[0].value == "todos"
     assert at.session_state["filtro_idioma"] == "todos"
+    assert at.sidebar.select_slider[0].value == full_period
+    assert at.selectbox(key="tend_rubro").value == "gastronomia"
+
+
+def test_reset_assigns_defaults_instead_of_deleting_them(monkeypatch):
+    """Borrar las claves no restablece los widgets en el navegador: hay que asignar los valores."""
+    from src.ui import state
+
+    months = [date(2024, 1, 1), date(2024, 2, 1)]
+    session = {
+        state.RUBRO_KEY: "moda",
+        state.LANGUAGE_KEY: "es",
+        state.PERIOD_KEY: (months[1], months[1]),
+        "tend_rubro": "moda",
+    }
+    monkeypatch.setattr(state.st, "session_state", session)
+    monkeypatch.setattr(state, "available_months", lambda: months)
+    state.reset_filters()
+    assert session == {
+        state.RUBRO_KEY: "todos",
+        state.LANGUAGE_KEY: "todos",
+        state.PERIOD_KEY: (months[0], months[1]),
+    }
+
+
+def test_tendencias_follows_the_sidebar_rubro(full_panel):
+    at = open_page("tendencias", filtro_rubro="fitness")
+    assert at.selectbox(key="tend_rubro").value == "fitness"
+    at.sidebar.selectbox[0].set_value("gastronomia").run()
+    assert not at.exception
+    assert at.selectbox(key="tend_rubro").value == "gastronomia"
+
+
+def test_choosing_a_rubro_in_tendencias_updates_the_global_filter(full_panel):
+    at = open_page("tendencias")
+    at.selectbox(key="tend_rubro").set_value("fitness").run()
+    assert not at.exception
+    assert at.session_state["filtro_rubro"] == "fitness"
+    assert at.sidebar.selectbox[0].value == "fitness"
 
 
 def test_simulator_example_produces_an_estimate(full_panel):
