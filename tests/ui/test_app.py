@@ -61,6 +61,13 @@ def test_sidebar_filters_change_the_panorama(full_panel):
     assert "Fitness" in texts(at)
 
 
+@pytest.mark.parametrize("choice", ["Interacción", "Vistas por video", "Videos"])
+def test_panorama_compares_rubros_by_every_metric(full_panel, choice):
+    at = open_page("panorama")
+    at.segmented_control(key="panorama_comparar").set_value(choice).run()
+    assert not at.exception
+
+
 def test_period_filter_without_weeks_shows_a_friendly_message(full_panel):
     at = open_page("tendencias", filtro_periodo=(date(2024, 8, 1), date(2024, 8, 1)))
     assert not at.exception

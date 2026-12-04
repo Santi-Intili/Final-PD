@@ -214,10 +214,11 @@ st.plotly_chart(
 
 with st.expander("Ver la tabla por rubro"):
     st.dataframe(
+        # Al comparar por videos, el valor es el mismo total: no se repite la columna.
         by_rubro.sort("total", descending=True).select(
             pl.col("rubro_label").alias("Rubro"),
             pl.col("total").alias("Videos"),
-            pl.col("valor").alias(value_name),
+            *([] if value == "videos" else [pl.col("valor").alias(value_name)]),
         ),
         hide_index=True,
         width="stretch",
